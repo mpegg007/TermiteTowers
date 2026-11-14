@@ -1,0 +1,45 @@
+# TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_start:  %
+#  %ccm_git_repo: TermiteTowers %
+#  %ccm_git_branch: dev1 %
+#  %ccm_git_object_id: infra/systemd/user/tt-jotta-watch.timer@223 %
+#  %ccm_git_author: mpegg %
+#  %ccm_git_author_email: mpegg@hotmail.com %
+#  %ccm_git_blob_sha: 917e8be9ddc1b1a6192b86ae0cd9dd11f7c63ef7 %
+#  %ccm_git_commit_id: 108e2380f35dbab2c1b12d57622577aef50446b4 %
+#  %ccm_git_commit_count: 223 %
+#  %ccm_git_commit_date: 2026-11-14 10:58:30 -0500 %
+#  %ccm_git_commit_author: mpegg %
+#  %ccm_git_commit_email: mpegg@hotmail.com %
+#  %ccm_git_commit_message: kuma monitor for jotta %
+#  %ccm_git_modify_date: 2026-11-14 10:58:31 %
+#  %ccm_git_file_last_modified: 2026-11-14 10:30:19 %
+#  %ccm_git_file_name: tt-jotta-watch.timer %
+#  %ccm_git_path: infra/systemd/user/tt-jotta-watch.timer %
+#  %ccm_git_language_mode: timer %
+#  %ccm_git_file_type: text/plain %
+#  %ccm_git_file_encoding: us-ascii %
+#  %ccm_git_file_eol: LF %
+#  %ccm_git_exec: no %
+#  %ccm_git_size: 1270 %
+#  TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_end:  %  
+# Every 10 minutes. That is inside Kuma's own patience with the Push monitor
+# (interval 10m, retries 1) so a DEAD monitor goes red within ~20 minutes,
+# which is what makes this a watchdog rather than a status page.
+#
+# Persistent=false on purpose. A watchdog that fires a catch-up burst after a
+# suspend or a laptop waking is measuring the past; the point is the state now.
+# NextBootSec=2min lets jottad come up first so the first sample is not a false
+# "jottad is not running".
+[Unit]
+Description=tt-jotta :: Jotta upload backlog watchdog every 10 min
+Documentation=file:@REPO_DIR@/wiki/runbook-jotta-uploads-monitor.md
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=10min
+AccuracySec=30s
+Persistent=false
+Unit=tt-jotta-watch.service
+
+[Install]
+WantedBy=timers.target

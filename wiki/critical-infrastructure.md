@@ -2,11 +2,12 @@
 <!-- %ccm_git_repo: TermiteTowers % -->
 <!-- %ccm_git_branch: dev1 % -->
 <!-- %ccm_git_path: wiki/critical-infrastructure.md % -->
-<!-- %ccm_git_object_id: wiki/critical-infrastructure.md@218 % -->
-<!-- %ccm_git_commit_date: 2026-11-13 14:50:44 -0500 % -->
+<!-- %ccm_git_object_id: wiki/critical-infrastructure.md@223 % -->
+<!-- %ccm_git_commit_date: 2026-11-14 10:58:30 -0500 % -->
 <!-- %ccm_git_commit_author: mpegg % -->
-<!-- %ccm_git_commit_message: changes 261113 % -->
+<!-- %ccm_git_commit_message: kuma monitor for jotta % -->
 <!-- TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_end:  % -->
+<!-- %git_commit_history: 2026-11-13 mpegg changes 261113 -->
 <!-- %git_commit_history: 2025-12-15 mpegg monday drop -->
 # Critical Infrastructure Services
 
@@ -63,6 +64,9 @@ This document identifies the core services required for basic network operation.
   (127.0.0.1:3720, authenticated vhost). Answers "how fast is it filling".
 - `node-exporter-dev1` - Host metrics feed for Prometheus (no published port).
 - `dozzle-dev1` - Docker container log viewer (port 3710)
+- `tt-jotta-watch.timer` - Jotta upload backlog watchdog (systemd **user** unit,
+  every 10 min). Feeds the `Jotta uploads` Kuma Push monitor. Answers "is the
+  data actually leaving the host", which no file-mtime check can.
 
 **Impact if down:** No visibility into service health, delayed incident detection.
 

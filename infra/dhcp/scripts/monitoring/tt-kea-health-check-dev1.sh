@@ -1,40 +1,38 @@
 #!/bin/bash
-#  TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_start:  %
+# TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_start:  %
 #  %ccm_git_repo: TermiteTowers %
 #  %ccm_git_branch: dev1 %
-#  %ccm_git_object_id: infra/dhcp/scripts/monitoring/tt-kea-health-check-dev1.sh:148 %
+#  %ccm_git_object_id: infra/dhcp/scripts/monitoring/tt-kea-health-check-dev1.sh@223 %
 #  %ccm_git_author: mpegg %
 #  %ccm_git_author_email: mpegg@hotmail.com %
-#  %ccm_git_blob_sha: 3d65e5d5917947900bf356082e06cdc7409786b1 %
-#  %ccm_git_commit_id: a05e23946842d7f627bba10740a39e328f03d84e %
-#  %ccm_git_commit_count: 148 %
-#  %ccm_git_commit_date: 2026-06-14 10:37:47 -0400 %
+#  %ccm_git_blob_sha: 5afbec66d98b038e13db99fc22c3421636e10ff4 %
+#  %ccm_git_commit_id: 108e2380f35dbab2c1b12d57622577aef50446b4 %
+#  %ccm_git_commit_count: 223 %
+#  %ccm_git_commit_date: 2026-11-14 10:58:30 -0500 %
 #  %ccm_git_commit_author: mpegg %
 #  %ccm_git_commit_email: mpegg@hotmail.com %
-#  %ccm_git_commit_message: sunday updates %
-#  %ccm_git_modify_date: 2026-06-14 10:37:48 %
-#  %ccm_git_file_last_modified: 2026-06-14 10:37:48 %
+#  %ccm_git_commit_message: kuma monitor for jotta %
+#  %ccm_git_modify_date: 2026-11-14 10:58:31 %
+#  %ccm_git_file_last_modified: 2026-11-14 10:52:48 %
 #  %ccm_git_file_name: tt-kea-health-check-dev1.sh %
 #  %ccm_git_path: infra/dhcp/scripts/monitoring/tt-kea-health-check-dev1.sh %
 #  %ccm_git_language_mode: shellscript %
 #  %ccm_git_file_type: text/x-shellscript %
 #  %ccm_git_file_encoding: us-ascii %
-#  %ccm_git_file_eol: CRLF %
-#  %ccm_git_exec: no %
-#  %ccm_git_size: 18447 %
+#  %ccm_git_file_eol: LF %
+#  %ccm_git_exec: yes %
+#  %ccm_git_size: 21914 %
 #  TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_end:  %  
-# %git_commit_history: 2026-06-10 mpegg  june bulk update  % 
-# %git_commit_history: 2026-03-22 mpegg  march updates  % 
-# %git_commit_history: unknown  unknown  unknown  % 
-# %git_commit_history: unknown  unknown  unknown  % 
-# %git_commit_history: 2026-02-07 mpegg  feb2026.1  % 
-# %git_commit_history: 2026-02-07 mpegg  feb2026  % 
-# %git_commit_history: 2025-11-30 mpegg  cleanup  % 
-# %git_commit_history: november changes % 
+# %git_commit_history: 2026-06-10 mpegg  june bulk update  %
+# %git_commit_history: 2026-03-22 mpegg  march updates  %
+# %git_commit_history: unknown  unknown  unknown  %
+# %git_commit_history: 2026-02-07 mpegg  feb2026.1  %
+# %git_commit_history: 2026-02-07 mpegg  feb2026  %
+# %git_commit_history: 2025-11-30 mpegg  cleanup  %
+# %git_commit_history: november changes %
 # Kea DHCP Health Check Script for Uptime Kuma
 # Returns exit code 0 if healthy, non-zero if problems detected
 # Compatible with Uptime Kuma Script Monitor
-#  tt-secrets.skip
 
 
 set -euo pipefail
@@ -43,8 +41,45 @@ ERRORS=0
 WARNINGS=0
 LOG_FILE="/var/log/tt-kea-health-check-dev1.log"
 
+# The token comes from the per-tier secrets root, NEVER from this file. The
+# previously hardcoded token was rotated on 2026-11-14; keeping it here (or as a
+# fallback) would push a revoked credential while the script still exited 0.
 KUMA_URL="https://kuma.termitetowers.ca/api/push"
-PUSH_TOKEN="D0iXF9tBdBO1gU2JbGJWFZ2HqP1QT2GK"
+KUMA_PUSH_ENV="${KUMA_PUSH_ENV:-/etc/tt-secrets/dev1/env/kuma-push.env}"
+
+read_kuma_token() {   # read_kuma_token <KEY>
+    local key="$1" line value
+    [ -r "$KUMA_PUSH_ENV" ] || return 1
+    line="$(grep -m1 -E "^[[:space:]]*${key}[[:space:]]*=" "$KUMA_PUSH_ENV" 2>/dev/null)" || return 1
+    value="${line#*=}"
+    value="$(printf '%s' "$value" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's/^"//' -e 's/"$//' -e "s/^'//" -e "s/'$//")"
+    [ -n "$value" ] || return 1
+    printf '%s' "$value"
+}
+
+# Accept either a bare token or a full push URL. The Kuma UI hands you the URL, so
+# pasting it into the secrets file is an easy mistake; a bare token is preferred
+# because the URL is not secret and is the same for every monitor.
+kuma_push_url() {   # kuma_push_url <KEY>
+    local value base
+    value="$(read_kuma_token "$1" || true)"
+    [ -n "$value" ] || return 1
+    # Only the token is meaningful. Kuma's UI/docs hand you a complete example URL,
+    # often with `?status=up&msg=OK&ping=` attached; appending our own query to that
+    # would yield `...?status=up&msg=OK&ping=?status=down`, which Kuma ignores.
+    value="${value%%\?*}"                     # drop ?query
+    value="${value%%#*}"                      # drop #fragment
+    value="${value%/}"
+    case "$value" in
+        http://*|https://*)
+            base="${value%/*}"
+            printf '%s/%s' "$base" "${value##*/}" ;;
+        *)
+            printf '%s/%s' "${KUMA_URL%/}" "$value" ;;
+    esac
+}
+
+PUSH_URL="$(kuma_push_url KUMA_DHCP_PUSH_TOKEN || true)"
 
 log() {
     echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" | tee -a "$LOG_FILE"
@@ -66,8 +101,18 @@ push_kuma() {
         MSG="Unhealthy: $ERRORS errors, $WARNINGS warnings"
     fi
 
+    if [ -z "$PUSH_URL" ]; then
+        log "WARNING: KUMA_DHCP_PUSH_TOKEN not found in ${KUMA_PUSH_ENV}; Kuma push skipped (monitor will go red)"
+        log "=== Kuma push SKIPPED: status=$STATUS msg=$MSG ==="
+        return 0
+    fi
+
     MSG_ENCODED=$(echo "$MSG" | sed 's/ /%20/g')
-    curl -fsS -m 10 --retry 3 "${KUMA_URL}/${PUSH_TOKEN}?status=${STATUS}&msg=${MSG_ENCODED}" 2>&1 | logger -t kea-health-push
+    # A failed push must be visible. `curl | logger` alone returns logger's
+    # status, so a rejected token looked like success for as long as it was valid.
+    if ! curl -fsS -m 10 --retry 3 "${PUSH_URL}?status=${STATUS}&msg=${MSG_ENCODED}" 2>&1 | logger -t kea-health-push; then
+        log "WARNING: Kuma push FAILED for status=$STATUS (token from ${KUMA_PUSH_ENV} may be stale)"
+    fi
     log "=== Kuma push: status=$STATUS msg=$MSG ==="
 }
 
