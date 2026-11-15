@@ -2,26 +2,26 @@
 # TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_start:  %
 #  %ccm_git_repo: TermiteTowers %
 #  %ccm_git_branch: dev1 %
-#  %ccm_git_object_id: scripts/prometheus-install.sh@218 %
+#  %ccm_git_object_id: scripts/prometheus-install.sh@224 %
 #  %ccm_git_author: mpegg %
 #  %ccm_git_author_email: mpegg@hotmail.com %
-#  %ccm_git_blob_sha: 152581d7bf257fcc043f12ff1fed71e541817038 %
-#  %ccm_git_commit_id: 72c0eae6bb7ccad09a6031b8cf1fff35b571a7e4 %
-#  %ccm_git_commit_count: 218 %
-#  %ccm_git_commit_date: 2026-11-13 14:50:44 -0500 %
+#  %ccm_git_blob_sha: 168220d7dd71130e6a65adacb51d482996adbfcd %
+#  %ccm_git_commit_id: 738b3a51e1daabdb0db5ece1c8d28dd36494df86 %
+#  %ccm_git_commit_count: 224 %
+#  %ccm_git_commit_date: 2026-11-15 15:42:53 -0500 %
 #  %ccm_git_commit_author: mpegg %
 #  %ccm_git_commit_email: mpegg@hotmail.com %
-#  %ccm_git_commit_message: changes 261113 %
-#  %ccm_git_modify_date: 2026-11-13 14:50:47 %
-#  %ccm_git_file_last_modified: 2026-11-13 14:49:39 %
+#  %ccm_git_commit_message: sunday commits %
+#  %ccm_git_modify_date: 2026-11-15 15:42:54 %
+#  %ccm_git_file_last_modified: 2026-11-15 15:40:45 %
 #  %ccm_git_file_name: prometheus-install.sh %
 #  %ccm_git_path: scripts/prometheus-install.sh %
 #  %ccm_git_language_mode: shellscript %
 #  %ccm_git_file_type: text/x-shellscript %
 #  %ccm_git_file_encoding: utf-8 %
 #  %ccm_git_file_eol: LF %
-#  %ccm_git_exec: no %
-#  %ccm_git_size: 5544 %
+#  %ccm_git_exec: yes %
+#  %ccm_git_size: 5936 %
 #  TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_end:  %  
 # TermiteTowers — one-command install/update of the Prometheus stack (dev1).
 #
@@ -77,6 +77,12 @@ if [ -f "$HTPASSWD" ]; then
     note "exists, leaving untouched: $HTPASSWD"
 elif [ "$CHECK" -eq 1 ]; then
     note "[check] would prompt for a password and create $HTPASSWD"
+elif [ ! -t 0 ]; then
+    # `read -rsp` blocks forever with no TTY, so a non-interactive run
+    # (ssh without -t, cron, an agent shell) would hang here silently.
+    # Fail fast with an actionable message instead.
+    echo "no TTY for the prometheus password prompt; run interactively, or create $HTPASSWD first" >&2
+    exit 1
 else
     read -rsp "password for prometheus UI user 'prometheus': " pw; echo
     printf '%s\n' "$pw" | htpasswd -ci "$HTPASSWD" prometheus >/dev/null

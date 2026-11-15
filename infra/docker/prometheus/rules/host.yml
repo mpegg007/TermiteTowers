@@ -1,18 +1,18 @@
 # TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_start:  %
 #  %ccm_git_repo: TermiteTowers %
 #  %ccm_git_branch: dev1 %
-#  %ccm_git_object_id: infra/docker/prometheus/rules/host.yml@218 %
+#  %ccm_git_object_id: infra/docker/prometheus/rules/host.yml@224 %
 #  %ccm_git_author: mpegg %
 #  %ccm_git_author_email: mpegg@hotmail.com %
-#  %ccm_git_blob_sha: 508dab0c0850ad1a2c5db8fecfc8169fcae390c7 %
-#  %ccm_git_commit_id: 72c0eae6bb7ccad09a6031b8cf1fff35b571a7e4 %
-#  %ccm_git_commit_count: 218 %
-#  %ccm_git_commit_date: 2026-11-13 14:50:44 -0500 %
+#  %ccm_git_blob_sha: 5dcbba1eef9707a76a90c7af9ca82953b84d04a0 %
+#  %ccm_git_commit_id: 738b3a51e1daabdb0db5ece1c8d28dd36494df86 %
+#  %ccm_git_commit_count: 224 %
+#  %ccm_git_commit_date: 2026-11-15 15:42:53 -0500 %
 #  %ccm_git_commit_author: mpegg %
 #  %ccm_git_commit_email: mpegg@hotmail.com %
-#  %ccm_git_commit_message: changes 261113 %
-#  %ccm_git_modify_date: 2026-11-13 14:50:45 %
-#  %ccm_git_file_last_modified: 2026-11-13 14:49:37 %
+#  %ccm_git_commit_message: sunday commits %
+#  %ccm_git_modify_date: 2026-11-15 15:42:53 %
+#  %ccm_git_file_last_modified: 2026-11-14 11:45:48 %
 #  %ccm_git_file_name: host.yml %
 #  %ccm_git_path: infra/docker/prometheus/rules/host.yml %
 #  %ccm_git_language_mode: yaml %
@@ -20,7 +20,7 @@
 #  %ccm_git_file_encoding: us-ascii %
 #  %ccm_git_file_eol: LF %
 #  %ccm_git_exec: no %
-#  %ccm_git_size: 5973 %
+#  %ccm_git_size: 6693 %
 #  TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_end:  %  
 # Host alerts -- filesystem capacity, memory, load, systemd units.
 #
@@ -57,6 +57,16 @@ groups:
             node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs|iso9660"}[6h],
             4 * 86400
           ) < 0
+          # Trend needs history. With minutes of samples the slope is pure noise:
+          # observed on first deployment, two samples a minute apart projected a
+          # healthy ext4 volume to "0.0 days". Requiring the exporter to have
+          # been up for the whole lookback window makes the rule answer "not
+          # enough history" instead of inventing a deadline. The tradeoff is
+          # 6h of no trend alerting after a node-exporter restart, during which
+          # DiskLow and InodeLow still work because they are absolute.
+          and on(instance) (
+            time() - process_start_time_seconds{job="node"} > 6 * 3600
+          )
         for: 15m
         labels:
           severity: warning

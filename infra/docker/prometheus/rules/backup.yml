@@ -1,18 +1,18 @@
 # TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_start:  %
 #  %ccm_git_repo: TermiteTowers %
 #  %ccm_git_branch: dev1 %
-#  %ccm_git_object_id: infra/docker/prometheus/rules/backup.yml@218 %
+#  %ccm_git_object_id: infra/docker/prometheus/rules/backup.yml@224 %
 #  %ccm_git_author: mpegg %
 #  %ccm_git_author_email: mpegg@hotmail.com %
-#  %ccm_git_blob_sha: fa26ec6563fe5c408eabc50b90b6f4f9ef6e31f6 %
-#  %ccm_git_commit_id: 72c0eae6bb7ccad09a6031b8cf1fff35b571a7e4 %
-#  %ccm_git_commit_count: 218 %
-#  %ccm_git_commit_date: 2026-11-13 14:50:44 -0500 %
+#  %ccm_git_blob_sha: 4bac1f26c23af9d21572b4cbcd6375ee7d956648 %
+#  %ccm_git_commit_id: 738b3a51e1daabdb0db5ece1c8d28dd36494df86 %
+#  %ccm_git_commit_count: 224 %
+#  %ccm_git_commit_date: 2026-11-15 15:42:53 -0500 %
 #  %ccm_git_commit_author: mpegg %
 #  %ccm_git_commit_email: mpegg@hotmail.com %
-#  %ccm_git_commit_message: changes 261113 %
-#  %ccm_git_modify_date: 2026-11-13 14:50:45 %
-#  %ccm_git_file_last_modified: 2026-11-13 14:49:37 %
+#  %ccm_git_commit_message: sunday commits %
+#  %ccm_git_modify_date: 2026-11-15 15:42:53 %
+#  %ccm_git_file_last_modified: 2026-11-14 11:45:47 %
 #  %ccm_git_file_name: backup.yml %
 #  %ccm_git_path: infra/docker/prometheus/rules/backup.yml %
 #  %ccm_git_language_mode: yaml %
@@ -20,7 +20,7 @@
 #  %ccm_git_file_encoding: us-ascii %
 #  %ccm_git_file_eol: LF %
 #  %ccm_git_exec: no %
-#  %ccm_git_size: 3918 %
+#  %ccm_git_size: 4190 %
 #  TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_end:  %  
 # Backup alerts -- fed by scripts/emit-backup-metrics.sh via the node-exporter
 # textfile collector.
@@ -36,19 +36,21 @@ groups:
   - name: backups
     rules:
       - alert: BackupStale
+        # backup_job, not job: the emitting target's job label is "node", and an
+        # exported job label cannot override it. See scripts/emit-backup-metrics.sh.
         expr: |
-          time() - tt_backup_last_success_timestamp_seconds > 93600
+          time() - tt_backup_last_success_timestamp_seconds{backup_job!=""} > 93600
         for: 0m
         labels:
           severity: critical
         annotations:
-          summary: "Backup {{ $labels.job }} is {{ $value | humanizeDuration }} old"
+          summary: "Backup {{ $labels.backup_job }} is {{ $value | humanizeDuration }} old"
           description: >-
-            No new backup file has appeared in {{ $labels.job }} for more than
-            26 hours. Check the timer and the last exit status before assuming
-            any data is current:
-              systemctl status tt-backup-{{ $labels.job }}.timer
-              systemctl status tt-backup-{{ $labels.job }}.service
+            No new backup file has appeared in {{ $labels.backup_job }} for more
+            than 26 hours. Check the timer and the last exit status before
+            assuming any data is current:
+              systemctl status tt-backup-{{ $labels.backup_job }}.timer
+              systemctl status tt-backup-{{ $labels.backup_job }}.service
 
       # absent() is the important half: without it, deleting the metric emitter
       # would silently remove every backup alert rather than raising one.

@@ -2,18 +2,18 @@
 # TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_start:  %
 #  %ccm_git_repo: TermiteTowers %
 #  %ccm_git_branch: dev1 %
-#  %ccm_git_object_id: scripts/emit-backup-metrics.sh@218 %
+#  %ccm_git_object_id: scripts/emit-backup-metrics.sh@224 %
 #  %ccm_git_author: mpegg %
 #  %ccm_git_author_email: mpegg@hotmail.com %
-#  %ccm_git_blob_sha: a6a0cc38762cb7a12e77b40252a30095b4dc7c81 %
-#  %ccm_git_commit_id: 72c0eae6bb7ccad09a6031b8cf1fff35b571a7e4 %
-#  %ccm_git_commit_count: 218 %
-#  %ccm_git_commit_date: 2026-11-13 14:50:44 -0500 %
+#  %ccm_git_blob_sha: 2c89f8a0a44477950676a0e86cf81256fe6ad5dd %
+#  %ccm_git_commit_id: 738b3a51e1daabdb0db5ece1c8d28dd36494df86 %
+#  %ccm_git_commit_count: 224 %
+#  %ccm_git_commit_date: 2026-11-15 15:42:53 -0500 %
 #  %ccm_git_commit_author: mpegg %
 #  %ccm_git_commit_email: mpegg@hotmail.com %
-#  %ccm_git_commit_message: changes 261113 %
-#  %ccm_git_modify_date: 2026-11-13 14:50:47 %
-#  %ccm_git_file_last_modified: 2026-11-13 14:49:39 %
+#  %ccm_git_commit_message: sunday commits %
+#  %ccm_git_modify_date: 2026-11-15 15:42:54 %
+#  %ccm_git_file_last_modified: 2026-11-14 11:45:42 %
 #  %ccm_git_file_name: emit-backup-metrics.sh %
 #  %ccm_git_path: scripts/emit-backup-metrics.sh %
 #  %ccm_git_language_mode: shellscript %
@@ -21,7 +21,7 @@
 #  %ccm_git_file_encoding: utf-8 %
 #  %ccm_git_file_eol: LF %
 #  %ccm_git_exec: yes %
-#  %ccm_git_size: 5599 %
+#  %ccm_git_size: 6265 %
 #  TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_end:  %  
 # TermiteTowers — publish backup freshness as Prometheus textfile metrics.
 #
@@ -40,10 +40,19 @@
 #   infra/docker/prometheus/rules/backup.yml evaluate them.
 #
 # METRICS
-#   tt_backup_last_success_timestamp_seconds{job}  newest file mtime, unix seconds
-#   tt_backup_file_count{job}                      files present in the directory
-#   tt_backup_directory_present{job}               1 or 0
-#   tt_backup_emit_timestamp_seconds               heartbeat of this emitter
+#   tt_backup_last_success_timestamp_seconds{backup_job}  newest file mtime, unix seconds
+#   tt_backup_file_count{backup_job}                      files present in the directory
+#   tt_backup_directory_present{backup_job}               1 or 0
+#   tt_backup_emit_timestamp_seconds                      heartbeat of this emitter
+#
+# WHY THE LABEL IS backup_job AND NOT job
+#   node-exporter's own scrape job is "node", and Prometheus does not let an
+#   exported label override the target's job label. Emitting job="tthealth"
+#   therefore arrived as job="node" with exported_job="tthealth", collapsing all
+#   five backup jobs onto a single job label. BackupStale would then have said
+#   "systemctl status tt-backup-node.timer", which does not exist, and the five
+#   jobs would have been indistinguishable in every query. A distinct label name
+#   has no collision to lose.
 #
 # USAGE
 #   scripts/emit-backup-metrics.sh
@@ -91,10 +100,10 @@ trap 'rm -f "$tmp"' EXIT
     for job in "${JOBS[@]}"; do
         dir="${BACKUP_ROOT}/${job}"
         if [ -d "$dir" ]; then
-            printf 'tt_backup_directory_present{job="%s"} 1\n' "$job"
+            printf 'tt_backup_directory_present{backup_job="%s"} 1\n' "$job"
 
             count="$(find "$dir" -maxdepth 1 -type f 2>/dev/null | wc -l)"
-            printf 'tt_backup_file_count{job="%s"} %s\n' "$job" "$count"
+            printf 'tt_backup_file_count{backup_job="%s"} %s\n' "$job" "$count"
 
             newest="$(find "$dir" -maxdepth 1 -type f -printf '%T@\n' 2>/dev/null \
                       | sort -n | tail -1 | cut -d. -f1)"
@@ -103,13 +112,13 @@ trap 'rm -f "$tmp"' EXIT
             # emptied or never-written backup directory is loud. Omitting the
             # series would let it go silent, which is the failure mode this whole
             # metric exists to prevent.
-            printf 'tt_backup_last_success_timestamp_seconds{job="%s"} %s\n' \
+            printf 'tt_backup_last_success_timestamp_seconds{backup_job="%s"} %s\n' \
                 "$job" "${newest:-0}"
             log "${job}: ${count:-0} file(s)"
         else
             # Reported as 0 rather than skipped: a vanished backup directory is
             # exactly the kind of silent failure this exists to catch.
-            printf 'tt_backup_directory_present{job="%s"} 0\n' "$job"
+            printf 'tt_backup_directory_present{backup_job="%s"} 0\n' "$job"
             log "${job}: directory missing (${dir})"
         fi
     done

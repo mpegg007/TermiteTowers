@@ -1,27 +1,27 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/compose-spec/compose-spec/master/schema/compose-spec.json
-#  TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_start:  %
+# TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_start:  %
 #  %ccm_git_repo: TermiteTowers %
 #  %ccm_git_branch: dev1 %
-#  %ccm_git_object_id: infra/docker/netalertx-dev1.yml:147 %
+#  %ccm_git_object_id: infra/docker/netalertx-dev1.yml@224 %
 #  %ccm_git_author: mpegg %
 #  %ccm_git_author_email: mpegg@hotmail.com %
-#  %ccm_git_blob_sha: 86e261c93c0dae2b9676572c4fef35e65571a0de %
-#  %ccm_git_commit_id: 875dba4d1edbc0fb2fe425346b22faa6070d5e41 %
-#  %ccm_git_commit_count: 147 %
-#  %ccm_git_commit_date: 2026-06-10 17:10:31 -0400 %
+#  %ccm_git_blob_sha: 53208a25f3715e44b130586655b834717a266b1d %
+#  %ccm_git_commit_id: 738b3a51e1daabdb0db5ece1c8d28dd36494df86 %
+#  %ccm_git_commit_count: 224 %
+#  %ccm_git_commit_date: 2026-11-15 15:42:53 -0500 %
 #  %ccm_git_commit_author: mpegg %
 #  %ccm_git_commit_email: mpegg@hotmail.com %
-#  %ccm_git_commit_message: june bulk update %
-#  %ccm_git_modify_date: 2026-06-10 17:10:32 %
-#  %ccm_git_file_last_modified: 2026-06-10 17:10:32 %
+#  %ccm_git_commit_message: sunday commits %
+#  %ccm_git_modify_date: 2026-11-15 15:42:53 %
+#  %ccm_git_file_last_modified: 2026-11-15 15:22:53 %
 #  %ccm_git_file_name: netalertx-dev1.yml %
 #  %ccm_git_path: infra/docker/netalertx-dev1.yml %
 #  %ccm_git_language_mode: yaml %
 #  %ccm_git_file_type: text/plain %
 #  %ccm_git_file_encoding: us-ascii %
-#  %ccm_git_file_eol: CRLF %
+#  %ccm_git_file_eol: LF %
 #  %ccm_git_exec: no %
-#  %ccm_git_size: 2364 %
+#  %ccm_git_size: 5553 %
 #  TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_end:  %  
 name: netalertx-dev1
 
@@ -78,8 +78,50 @@ services:
         max-size: "50m"
         max-file: "5"
 
-# Updated Usage with exact 20211 App IDs:
+# ===========================================================================
+# Rebuild / disaster-recovery procedure (exact 20211 App IDs)
+#
 #   sudo mkdir -p /mnt/ai_storage/netalertx/{config,data,db,logs} && \
 #   sudo chown -R 20211:20211 /mnt/ai_storage/netalertx && \
 #   sudo chmod -R u+rwX,g+rwX /mnt/ai_storage/netalertx && \
 #   docker compose -f infra/docker/netalertx-dev1.yml up -d
+#
+# THEN ALWAYS RUN THE CHECK BELOW. A fresh volume silently reverts the scan
+# policy, and does so in a way that makes the 2026-11-14 problem come back:
+#
+#   /entrypoint.d/20-first-run-config.sh deploys the factory app.conf ONLY
+#   when the file is absent, and on that first run it regenerates SCAN_SUBNETS
+#   from `ip -o -4 addr show scope global`, skipping an interface only when
+#   its name matches ^(lo|docker|veth). Docker user-defined bridges are named
+#   br-<id>, so they are NOT skipped -- every Docker subnet is then ARP-scanned
+#   and reverse-resolved through Pi-hole. That is exactly how 10.10.32.0/20,
+#   10.10.64.0/20 and 172.19.0.0/16 got scanned and produced the 3,391/hr PTR
+#   burst recorded on 2026-11-14.
+#
+# Expected post-rebuild state:
+#   SCAN_SUBNETS=['192.168.1.0/24 --interface=eno1','192.168.4.0/24 --interface=enp6s0']
+#   DIGSCAN_RUN='disabled'
+#   NSLOOKUP_RUN='disabled'
+#
+# IMPORTANT: edit app.conf as uid 20211, never as root. This container drops
+# ALL capabilities, so root cannot bypass the 20211:20211 file mode:
+#   docker exec -u 20211:20211 netalertx-dev1 sed -i 's/^KEY=.*/KEY=.../' \
+#     /data/config/app.conf
+#
+# Verification -- run this and require exit 0:
+#
+#   CONF=/mnt/ai_storage/netalertx/config/app.conf
+#   grep -E '^SCAN_SUBNETS=' "$CONF"
+#   grep -E '^DIGSCAN_RUN=|^NSLOOKUP_RUN=' "$CONF"
+#   grep -q '^SCAN_SUBNETS=.*br-' "$CONF" && {
+#       echo "FAIL: SCAN_SUBNETS includes a Docker bridge (br-*) interface" >&2
+#       exit 1; }
+#   grep -q "^DIGSCAN_RUN='disabled'"  "$CONF" || {
+#       echo "FAIL: DIGSCAN_RUN is not disabled" >&2; exit 1; }
+#   grep -q "^NSLOOKUP_RUN='disabled'" "$CONF" || {
+#       echo "FAIL: NSLOOKUP_RUN is not disabled" >&2; exit 1; }
+#   echo "OK: NetAlertX scan policy matches intent"
+#
+# Never set ALWAYS_FRESH_INSTALL=true here: it wipes the config directory on
+# every container start, not just on a rebuild.
+# ===========================================================================
