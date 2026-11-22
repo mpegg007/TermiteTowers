@@ -1,0 +1,63 @@
+# TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_start:  %
+#  %ccm_git_repo: TermiteTowers %
+#  %ccm_git_branch: dev1 %
+#  %ccm_git_object_id: .github/workflows/deploy-prd.yml@219 %
+#  %ccm_git_author: mpegg %
+#  %ccm_git_author_email: mpegg@hotmail.com %
+#  %ccm_git_blob_sha: 8977cbce8722d72abfcf2a44c394a05032e3bcaa %
+#  %ccm_git_commit_id: 8a7bf86b8d0d7e3732fc446614a49340d0f23b38 %
+#  %ccm_git_commit_count: 219 %
+#  %ccm_git_commit_date: 2026-11-13 15:40:08 -0500 %
+#  %ccm_git_commit_author: mpegg %
+#  %ccm_git_commit_email: mpegg@hotmail.com %
+#  %ccm_git_commit_message: git action fix %
+#  %ccm_git_modify_date: 2026-11-13 15:40:08 %
+#  %ccm_git_file_last_modified: 2026-11-13 15:38:03 %
+#  %ccm_git_file_name: deploy-prd.yml %
+#  %ccm_git_path: .github/workflows/deploy-prd.yml %
+#  %ccm_git_language_mode: yaml %
+#  %ccm_git_file_type: text/plain %
+#  %ccm_git_file_encoding: us-ascii %
+#  %ccm_git_file_eol: LF %
+#  %ccm_git_exec: no %
+#  %ccm_git_size: 2238 %
+#  TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_end:  %  
+name: Deploy Production
+
+on:
+  push:
+    branches:
+      - prd
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jah-prd-deploy
+  cancel-in-progress: false
+
+jobs:
+
+  deploy:
+    runs-on:
+      - self-hosted
+      - linux
+      - tt-prd
+    steps:
+      - uses: actions/checkout@v4
+
+      # PARKED 2026-11-13 - the archive and record steps are not wired in. See
+      # deploy-dev1.yml for why: the state directory they need was the parent of the
+      # run area, which the deploy user does not own (/srv/prd is root:root 0755 and
+      # this job runs as tt-deploy), so the deploy record could never be written.
+      #
+      # NOTE: this file is edited on dev1 and only takes effect once promotion puts it
+      # on prd, because workflows run from the pushed ref.
+      - name: Synchronize approved revision
+        run: >-
+          rsync -a --delete --exclude=.env --exclude=.venv --exclude=.git
+          "$GITHUB_WORKSPACE/" /srv/prd/tt/
+
+      - name: Install production dependencies
+        run: /srv/prd/tt/.venv/bin/python -m pip install -e /srv/prd/tt

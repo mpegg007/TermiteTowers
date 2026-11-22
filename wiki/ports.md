@@ -1,39 +1,19 @@
 <!-- TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_start:  % -->
 <!-- %ccm_git_repo: TermiteTowers % -->
 <!-- %ccm_git_branch: dev1 % -->
-<!-- %ccm_git_object_id: wiki/ports.md:158 % -->
-<!-- %ccm_git_author: mpegg % -->
-<!-- %ccm_git_author_email: mpegg@hotmail.com % -->
-<!-- %ccm_git_blob_sha: 3e39b63fa77302d1331b019f5ac45dc4fd44d9db % -->
-<!-- %ccm_git_commit_id: d7e19382f49384e00dc61fb86a10a9255583a0c8 % -->
-<!-- %ccm_git_commit_count: 158 % -->
-<!-- %ccm_git_commit_date: 2026-09-25 21:05:38 -0400 % -->
-<!-- %ccm_git_commit_author: mpegg % -->
-<!-- %ccm_git_commit_email: mpegg@hotmail.com % -->
-<!-- %ccm_git_commit_message: chore(homarr): retire Homarr - configured but never used day to day % -->
-<!-- %ccm_git_modify_date: 2026-09-25 21:05:38 % -->
-<!-- %ccm_git_file_last_modified: 2026-09-25 21:05:30 % -->
-<!-- %ccm_git_file_name: ports.md % -->
 <!-- %ccm_git_path: wiki/ports.md % -->
-<!-- %ccm_git_language_mode: markdown % -->
-<!-- %ccm_git_file_type: text/plain % -->
-<!-- %ccm_git_file_encoding: utf-8 % -->
-<!-- %ccm_git_file_eol: CRLF % -->
-<!-- %ccm_git_exec: no % -->
-<!-- %ccm_git_size: 16196 % -->
+<!-- %ccm_git_object_id: wiki/ports.md@218 % -->
+<!-- %ccm_git_commit_date: 2026-11-13 14:50:44 -0500 % -->
+<!-- %ccm_git_commit_author: mpegg % -->
+<!-- %ccm_git_commit_message: changes 261113 % -->
 <!-- TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_end:  % -->
- <!-- %git_commit_history: 2026-06-10 mpegg  june bulk update  --> 
-<!-- %git_commit_history: 2026-03-22 mpegg  march updates  % -->
-<!-- %git_commit_history: 2026-02-07 mpegg  comment cleanup  % -->
-<!-- %git_commit_history: 2026-02-07 mpegg  feb2026  % -->
-<!-- %git_commit_history: 2025-12-15 mpegg  monday drop  % -->
-<!-- %git_commit_history: cleanup % -->
-<!-- %git_commit_history: november changes % -->
-<!-- %git_commit_history: commen block updates % -->
-<!-- %git_commit_history: adding secret-service % -->
-<!-- %git_commit_history: docker updates % -->
-<!-- %git_commit_history: big update % -->
-<!-- %git_commit_history: service updates % -->
+<!-- %git_commit_history: 2026-11-09 mpegg zoo.261109 -->
+<!-- %git_commit_history: 2026-10-31 mpegg fix(docs): correct the edge model — WAN 443 is DNATed to 3261 -->
+<!-- %git_commit_history: 2026-10-31 mpegg feat(nginx): expose wordbank and soundbank, make analacres hosts gate-ready -->
+<!-- %git_commit_history: 2026-10-29 mpegg mkdocs updates -->
+<!-- %git_commit_history: 2026-10-28 mpegg misc updates -->
+<!-- %git_commit_history: 2026-09-25 mpegg chore(homarr): retire Homarr - configured but never used day to day -->
+ <!-- %git_commit_history: 2026-06-10 mpegg  june bulk update  -->
 <!-- %git_commit_history: 2026-03-22 mpegg  march updates  % -->
 <!-- %git_commit_history: 2026-02-07 mpegg  comment cleanup  % -->
 <!-- %git_commit_history: 2026-02-07 mpegg  feb2026  % -->
@@ -107,17 +87,16 @@ This page tracks host and service ports used across TermiteTowers using a system
 | Wiki.js                        | wiki.termitetowers.ca            | 3200      | 3000           | Content   | ✅ Correct       |
 | MkDocs Documentation           | docs.termitetowers.ca            | 3210      | 8000           | Content   | ✅ **NEW**       |
 | Blog/CMS                       | blog.termitetowers.ca            | 3220      | TBD            | Content   | 🕒 Planned       |
-| Nextcloud                      | nextcloud.termitetowers.ca       | 3230      | 80             | Content   | ✅ **NEW**       |
+| Nextcloud (filebank)           | filebank.analacres.ca            | 3230      | 80             | Content   | ✅ Live — listener 3261; nextcloud.termitetowers.ca redirects |
 | File Sharing                   | fileshare.termitetowers.ca       | 3240      | TBD            | Content   | 🕒 Planned       |
 | News/RSS                       | news.termitetowers.ca            | 3250      | TBD            | Content   | ✅ **NEW**       |
 | justanotherhuman.ca (HTTP)     | justanotherhuman.ca              | 3259      | —              | Content   | ✅ External only |
 | justanotherhuman.ca (HTTPS)    | justanotherhuman.ca              | 3260      | —              | Content   | ✅ External only |
-
 | Mealie                         | mealie.termitetowers.ca          | 3301      | 80             | Home      | ✅ app-services-net-dev1 |
 | Homarr — RETIRED 2026-09-26       | —                                | 3310 free | —              | —         | ⛔ Retired — see `runbook-homarr.md` |
 | Radicale CalDAV                | calendars.termitetowers.ca       | 3320      | 5232           | Home      | ✅ **NEW**       |
 | Note-Taking Apps               | notes.termitetowers.ca           | 3330      | TBD            | Home      | 🕒 Planned       |
-| HA-MCP                         | (private LAN endpoint)           | 3340      | 8086           | Home      | 🕒 Planned       |
+| HA-MCP                         | (private LAN endpoint)           | 3340      | 8086           | Home      | ✅ app-services-net-dev1 |
 | LLM Server API                 | llmapi.termitetowers.ca          | 3350      | 8000           | Home      | ✅ **NEW**       |
 | Homepage                       | homepage.termitetowers.ca        | 3360      | 3000           | Home      | ✅ app-services-net-dev1 |
 | Immich                         | immich.justanotherhuman.ca       | 3400      | 2283           | Media     | ✅ **UPDATED**   |
@@ -133,7 +112,7 @@ This page tracks host and service ports used across TermiteTowers using a system
 | Lidarr                         | lidarr.termitetowers.ca          | 3425      | 8686           | Media     | 🔒 Reserved      |
 | Readarr                        | readarr.termitetowers.ca         | 3426      | 8787           | Media     | 🔒 Reserved      |
 | Vault                          | vault.termitetowers.ca           | 3500      | 3000           | Security  | 🔄 **TO MIGRATE**|
-
+| Authelia SSO portal            | auth.analacres.ca (planned)      | 3530      | 9091           | Security  | 🕒 Planned — Phase 2, loopback only |
 | Certificate Management         | certs.termitetowers.ca           | 3540      | TBD            | Security  | 🕒 Planned       |
 | dbGate                         | dba.termitetowers.ca             | 3600      | 3000           | Database  | ✅               |
 | MySQL Workbench Equivalent     | mysqlworkbench.termitetowers.ca  | 3620      | TBD            | Database  | 🕒 Planned       |
@@ -141,14 +120,14 @@ This page tracks host and service ports used across TermiteTowers using a system
 | MongoDB Admin                  | mongodbadmin.termitetowers.ca    | 3640      | TBD            | Database  | 🕒 Planned       |
 | Uptime Kuma                    | kuma.termitetowers.ca            | 3700      | 3001           | Monitor   | ✅ **UPDATED**   |
 | Dozzle                         | dozzle.termitetowers.ca          | 3710      | 8080           | Monitor   | ✅ **UPDATED**   |
-| Prometheus                     | prometheus.termitetowers.ca      | 3720      | 9090           | Monitor   | ✅ **NEW**       |
+| Prometheus                     | prometheus.termitetowers.ca      | 3720      | 9090           | Monitor   | ✅ loopback+auth |
+| node-exporter                  | (none — scraped on monitor net)  | —         | 9100           | Monitor   | ✅ **NEW**       |
 | watchYourLan                   | watchyourlan.termitetowers.ca    | 3730      | 8840           | Monitor   | ✅ **NEW**       |
 | NetAlertX                      | netalert.termitetowers.ca        | 3731      | 8840           | Monitor   | ✅ **NEW**       |
 | Grafana                        | grafana.termitetowers.ca         | 3721      | TBD            | Monitor   | 🕒 Planned       |
 | Log Aggregation                | logs.termitetowers.ca            | 3740      | TBD            | Monitor   | 🕒 Planned       |
 | Performance Monitoring         | perfmon.termitetowers.ca         | 3750      | TBD            | Monitor   | 🕒 Planned       |
 | Ollama API                     | ollama.termitetowers.ca          | 3800      | 11434          | AI        | 🔄 **TO MIGRATE**|
-| TensorFlow                     | tensorflow.termitetowers.ca      | 3810      | 8888           | AI        | ✅ **NEW**       |
 | Text Generation UI             | textgen.termitetowers.ca         | 3811      | TBD            | AI        | 🕒 Planned       |
 | Stable Diffusion               | stablediff.termitetowers.ca      | 3820      | TBD            | AI        | 🕒 Planned       |
 | ComfyUI                        | comfyui.termitetowers.ca         | 3830      | 8188           | AI        | ✅ **INTEGRATED**|
@@ -159,6 +138,28 @@ This page tracks host and service ports used across TermiteTowers using a system
 | IT Documentation               | itdocs.termitetowers.ca          | 3920      | TBD            | Assets    | 🕒 Planned       |
 | Ticketing System               | tickets.termitetowers.ca         | 3930      | TBD            | Assets    | 🕒 Planned       |
 | EspHome                        | esphome.termitetowers.ca         | 6052      | 6052           | Home      | ✅ **HOST**      |
+
+### analacres.ca listener (3261)
+
+`memorylab`, `wordbank` and `soundbank` are proxy-only vhosts sharing one TLS
+listener on monolith, port `3261`. They add **no** host port of their own: one
+router forward covers all of them, and nginx picks the vhost by SNI. Each has a
+per-host certificate and its own A record in `infra/dns/godaddy-ddns.sh`.
+
+`auth.analacres.ca` joins them in Phase 2, publishing Authelia on loopback
+`127.0.0.1:3530` to container port `9091`. Because it is bound to loopback,
+nginx is its only client; the portal port never appears on the LAN or WAN.
+
+LAN clients reach these hostnames exactly as external clients do: WAN `443` is
+DNATed to monolith `3261` and hairpin NAT works, so a LAN query that resolves to
+the WAN IP still lands on monolith. There is no `analacres.ca` zone in
+PowerDNS, which only means LAN traffic hairpins through the router instead of
+staying local — an optimisation to make later, not a fault. See
+`runbook-authelia.md` §8.
+
+Note also that `3261` is **not** exposed at the WAN. Only `443` is, and the
+router translates it to `3261` internally. Every analacres.ca URL is therefore
+portless.
 
 ## Migration Progress
 
@@ -261,8 +262,10 @@ Monitoring & Ops (3700-3799):
 
 3700 - Uptime Kuma
 3710 - Dozzle (container logs)
-3720 - Prometheus
-3730 - Grafana (future)
+3720 - Prometheus (127.0.0.1 only; nginx + auth_basic)
+3721 - Grafana (future)
+3730 - watchYourLan
+3731 - NetAlertX
 3740 - Log aggregation (Syslog-ng)
 3750 - Performance monitoring (future)
 AI & ML (3800-3899):

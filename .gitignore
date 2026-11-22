@@ -1,68 +1,33 @@
-#  TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_start:  %
+# TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_start:  %
 #  %ccm_git_repo: TermiteTowers %
 #  %ccm_git_branch: dev1 %
-#  %ccm_git_object_id: .gitignore:161 %
-#  %ccm_git_author: Matthew Pegg %
+#  %ccm_git_object_id: .gitignore@182 %
+#  %ccm_git_author: mpegg %
 #  %ccm_git_author_email: mpegg@hotmail.com %
-#  %ccm_git_blob_sha: 89fba186fa98f868a98308a315201fb9a9e59d95 %
-#  %ccm_git_commit_id: 348f5181e5b74f74e51b2c3f6b0e7280c4dbe562 %
-#  %ccm_git_commit_count: 161 %
-#  %ccm_git_commit_date: 2026-09-30 13:47:03 -0400 %
-#  %ccm_git_commit_author: Matthew Pegg %
+#  %ccm_git_blob_sha: 12d2bf32bcb964d5da225bc758f9a1bacf94b388 %
+#  %ccm_git_commit_id: 31bcb4a343122a83e17b11cff96a518079bbc65e %
+#  %ccm_git_commit_count: 182 %
+#  %ccm_git_commit_date: 2026-10-28 11:08:36 -0400 %
+#  %ccm_git_commit_author: mpegg %
 #  %ccm_git_commit_email: mpegg@hotmail.com %
-#  %ccm_git_commit_message: gitignore %
-#  %ccm_git_modify_date: 2026-09-30 13:47:05 %
-#  %ccm_git_file_last_modified: 2026-09-30 13:47:04 %
+#  %ccm_git_commit_message: feat(backups): per-tier age DEKs with a master-wrapped keyring (phase 1) %
+#  %ccm_git_modify_date: 2026-10-28 11:08:37 %
+#  %ccm_git_file_last_modified: 2026-10-28 10:58:11 %
 #  %ccm_git_file_name: .gitignore %
 #  %ccm_git_path: .gitignore %
 #  %ccm_git_language_mode: git %
 #  %ccm_git_file_type: text/plain %
 #  %ccm_git_file_encoding: us-ascii %
-#  %ccm_git_file_eol: CRLF %
+#  %ccm_git_file_eol: LF %
 #  %ccm_git_exec: no %
-#  %ccm_git_size: 2465 %
+#  %ccm_git_size: 2865 %
 #  TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_end:  %  
-# %git_commit_history: 2026-09-25 mpegg  chore(gitignore): block credential-bearing local captures from being staged  % 
-# %git_commit_history: updates % 
-# %git_commit_history: update to gitignore % 
-# %git_commit_history: adding secret-service % 
-# %git_commit_history: big update % 
-# %git_commit_history: service updates % 
-# %git_commit_history: updates % 
-# %git_commit_history: update to gitignore % 
-# %git_commit_history: adding secret-service % 
-# %git_commit_history: big update % 
-# %git_commit_history: service updates % 
-# %git_commit_history: updates % 
-# %git_commit_history: update to gitignore % 
-# %git_commit_history: adding secret-service % 
-# %git_commit_history: big update % 
-# %git_commit_history: service updates % 
-# %git_commit_history: updates % 
-# %git_commit_history: update to gitignore % 
-# %git_commit_history: adding secret-service % 
-# %git_commit_history: big update % 
-# %git_commit_history: service updates % 
-# %git_commit_history: updates % 
-# %git_commit_history: update to gitignore % 
-# %git_commit_history: adding secret-service % 
-# %git_commit_history: big update % 
-# %git_commit_history: service updates % 
-# %git_commit_history: updates % 
-# %git_commit_history: update to gitignore % 
-# %git_commit_history: adding secret-service % 
-# %git_commit_history: big update % 
-# %git_commit_history: service updates % 
-# %git_commit_history: updates % 
-# %git_commit_history: update to gitignore % 
-# %git_commit_history: adding secret-service % 
-# %git_commit_history: big update % 
-# %git_commit_history: service updates % 
-# %git_commit_history: updates % 
-# %git_commit_history: update to gitignore % 
-# %git_commit_history: adding secret-service % 
-# %git_commit_history: big update % 
-# %git_commit_history: service updates % 
+# %git_commit_history: 2026-09-25 mpegg  chore(gitignore): block credential-bearing local captures from being staged  %
+# %git_commit_history: updates %
+# %git_commit_history: update to gitignore %
+# %git_commit_history: adding secret-service %
+# %git_commit_history: big update %
+# %git_commit_history: service updates %
 # Python
 __pycache__/
 *.pyc
@@ -112,3 +77,23 @@ infra/mcp/home-assistant/mcp-config.json
 trigger-test.env
 /config.json
 /client_secret.json
+
+# tt-backup: age private identities must never be committed. The live identity
+# lives outside the repo (~/.config/age/) and is also deliberately kept OFF
+# /mnt/ai_storage so jottad cannot upload it next to the backups it protects.
+# These patterns are defence-in-depth against an accidental copy into the tree.
+*.age-identity
+age-identity*.txt
+age-key*.txt
+tthealth-backup.txt
+
+# tt-keys: the master identity, its escrow copies and the wrapped keyring.
+# NOTE: master-recipient.txt (PUBLIC) must stay committed - the patterns below
+# are deliberately narrow enough not to match it.
+master.txt
+master-identity*.txt
+master.escrow.age
+*.escrow.age
+keyring.tar.age
+keyring.tar.age.tmp*
+

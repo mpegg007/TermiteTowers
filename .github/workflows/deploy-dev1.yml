@@ -1,0 +1,107 @@
+# TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_start:  %
+#  %ccm_git_repo: TermiteTowers %
+#  %ccm_git_branch: dev1 %
+#  %ccm_git_object_id: .github/workflows/deploy-dev1.yml@219 %
+#  %ccm_git_author: mpegg %
+#  %ccm_git_author_email: mpegg@hotmail.com %
+#  %ccm_git_blob_sha: d2db79ff52e3d50a8f9e1a5e7163455d67973db8 %
+#  %ccm_git_commit_id: 8a7bf86b8d0d7e3732fc446614a49340d0f23b38 %
+#  %ccm_git_commit_count: 219 %
+#  %ccm_git_commit_date: 2026-11-13 15:40:08 -0500 %
+#  %ccm_git_commit_author: mpegg %
+#  %ccm_git_commit_email: mpegg@hotmail.com %
+#  %ccm_git_commit_message: git action fix %
+#  %ccm_git_modify_date: 2026-11-13 15:40:08 %
+#  %ccm_git_file_last_modified: 2026-11-13 15:38:03 %
+#  %ccm_git_file_name: deploy-dev1.yml %
+#  %ccm_git_path: .github/workflows/deploy-dev1.yml %
+#  %ccm_git_language_mode: yaml %
+#  %ccm_git_file_type: text/plain %
+#  %ccm_git_file_encoding: utf-8 %
+#  %ccm_git_file_eol: LF %
+#  %ccm_git_exec: no %
+#  %ccm_git_size: 4537 %
+#  TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_end:  %  
+# Deploy the dev1 tree to /srv/dev1/tt.
+#
+# Same mechanism as deploy-prd.yml — a self-hosted runner rsyncs the workspace
+# to a target directory on monolith. The differences are deliberate:
+#
+#   * branch is `dev1`, not `prd`
+#   * destination is /srv/dev1/tt
+#   * concurrency group is per-repo and per-environment. deploy-prd.yml says
+#     `jah-prd-deploy`, a copy-paste artefact recorded in docs/status/progress.md;
+#     that mistake is not repeated here.
+#   * there is NO dependency-install step. The prd equivalent fails by design
+#     (`pip install -e` against a repo with no root packaging) and is documented
+#     as expected-red. Nothing in dev1 needs it.
+#
+# The runner is the repo's existing one, label `tt-prd`. A runner is bound to a
+# repository, not to an environment, so the same agent serves both workflows; the
+# label name predates dev1 and is kept because that is the label registered.
+#
+# KNOWN LIMITATION — read before pointing anything at this tree:
+#   `.gitignore` excludes `infra/docker/env/*.env`, so this checkout has no
+#   secrets. Compose files here reference `./env/<service>.env`, which will not
+#   exist. Nothing should have its systemd unit repointed at /srv/dev1/tt until
+#   secrets live in one root outside every checkout and are symlinked in.
+#
+# The rsync destination is a literal on purpose. `--delete` plus an interpolated
+# path is how a tree gets emptied by a typo.
+
+name: Deploy Development
+
+on:
+  push:
+    branches:
+      - dev1
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tt-dev1-deploy
+  cancel-in-progress: false
+
+jobs:
+
+  deploy:
+    runs-on:
+      - self-hosted
+      - linux
+      - tt-prd
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify the deployment target exists and is the expected path
+        run: |
+          if [ ! -d /srv/dev1/tt ]; then
+            echo "::error::/srv/dev1/tt does not exist. Create it with:"
+            echo "::error::  sudo install -d -o tt-deploy -g tt-deploy -m 0755 /srv/dev1/tt"
+            exit 1
+          fi
+          if [ ! -w /srv/dev1/tt ]; then
+            echo "::error::/srv/dev1/tt is not writable by this runner's user."
+            exit 1
+          fi
+          # PARKED 2026-11-13. The manifest / archive / record machinery
+          # (scripts/deploy/tt-deploy-*.sh) is NOT wired into this workflow.
+          #
+          # It failed every push on the line that wrote the deploy record, because the
+          # state directory was /srv/dev1 - the parent of the run area - and that is
+          # mpegg-adm:tt-docker 0755 while this job runs as tt-deploy:
+          #   /srv/dev1 is not writable; the deploy cannot record what is live
+          # /srv/dev1/tt passed the checks above only because it has its own owner.
+          #
+          # Re-enabling it needs a state directory the deploy user owns, provisioned
+          # once as root, e.g. `sudo install -d -o tt-deploy -g tt-deploy -m 0750
+          # /var/lib/tt-deploy`, and the per-tier directory beneath it. Until that
+          # decision is taken, this deploy stays the plain checkout-and-rsync it was.
+          # Read plans/deploy-backup-by-rsync-diff.md before re-adding anything.
+
+      - name: Synchronize dev1 revision
+        run: >-
+          rsync -a --delete --exclude=.env --exclude=.venv --exclude=.git
+          "$GITHUB_WORKSPACE/" /srv/dev1/tt/
+

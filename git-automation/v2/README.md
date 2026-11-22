@@ -73,6 +73,85 @@ All 25 CCM tags from v1 are preserved:
 ##COMMIT_HISTORY: format  History line format with $DATE, $AUTHOR, $MESSAGE
 ```
 
+## Commit History Trail
+
+`%git_commit_history` rows are deduplicated and capped so the trail cannot
+compound across runs:
+
+- `extract_preserved_history` normalises (strips a trailing CR/whitespace) and
+  de-duplicates collected rows, keeping at most `CCM_HISTORY_MAX` (default 50,
+  override via the environment).
+- `remove_ccm_header` strips every `%git_commit_history` row together with the
+  header, so `format_ccm_header` is the single writer of the trail.
+- `format_ccm_header` re-emits the deduplicated trail and skips the new entry
+  when an identical one is already present.
+
+## Compact Mode (`%ccm_compact`)
+
+Volatile documents that are read for their content rather than their provenance
+get a **one-line header** instead of the 9/24-line block. This is
+**self-declared** — there is no config file and no path list. A file opts in by
+carrying the token on its **first line**:
+
+```markdown
+<!-- %ccm_compact: path=docs/status/active-context.md branch=dev1 committed=2026-10-28T16:52:17-04:00 sha=46dfa7b -->
+# Active Context
+...
+```
+
+Fields are `key=value` pairs so a reader — or a grep — can pull one value without
+positional guessing, and a path containing spaces stays unambiguous.
+
+Who writes what:
+
+| Phase | Writes |
+|---|---|
+| `ccm-apply.sh` (pre-commit) | `path=`, `branch=`; **preserves** an existing `committed=`/`sha=` so a manual run never destroys them |
+| `post-commit.sh` | overwrites `committed=` (ISO 8601 from `%cI`, no spaces) and `sha=` (7 chars) from the commit being created |
+
+| Aspect | Full header | Compact |
+|---|---|---|
+| Lines | 9 (markdown) / 24 (default) | 1 |
+| History trail | grows to `CCM_HISTORY_MAX` (50) | none, ever |
+| Rewritten by pre-commit | yes | yes (line 1 only) |
+| Amended by post-commit | yes | yes |
+| Provenance | path, branch, blob sha, encoding, EOL, size, commit | path, branch, commit date, short sha |
+
+Design notes:
+
+- **One choke point on the pre-commit side.** The logic is Step 0 of
+  `ccm-apply.sh`, not of `pre-commit.sh`, so every caller (the hook today, a bulk
+  reheader tool later) inherits it.
+- **`post-commit.sh` needs its own branch**, placed *before* the full-header gate
+  (`grep -qE '%ccm_git_.*: .* %'`), which a compact line deliberately does not
+  satisfy.
+- **`sha=` is the pre-amend id.** `post-commit` fills the fields from HEAD and
+  then runs `git commit --amend`, which mints a new sha — so the recorded value
+  names the commit whose tree produced this content, not the surviving commit.
+  Full headers have the same property (`%ccm_git_commit_id`). Treat the line as a
+  human hint; the authoritative freshness check is
+  `git log -1 --format=%cI -- <path>`.
+- **Safe from the full-header machinery.** The line is not in the
+  `%ccm_field: value %` dialect, so `remove_ccm_header`'s delete patterns and the
+  sed field rewrites can never partially rewrite it.
+- **Detection is first-line-only.** This README and `.clinerules/` both mention
+  the token by name; a whole-file grep would silently opt *them* out of CCM. Do
+  not weaken the `head -n 1` check.
+- **No shebang support.** The token must be on line 1, so compact mode does not
+  apply to scripts. An escaping rule would complicate the one property that makes
+  this mode safe.
+- **Idempotent.** Line 1 is always replaced, never appended, so repeated runs
+  cannot accumulate anything.
+
+Covered by `tests/git-automation/test_compact_header.sh`: the informative line,
+idempotency, preservation of commit fields by `ccm-apply`, filling them from HEAD
+by `post-commit`, absence of a history trail, line-1-only detection, and that
+unmarked files still receive a full header.
+
+Trade-off: the compact line records commit date and short sha but not blob sha,
+encoding, EOL or size. Use it for status documents that change often, not for
+code.
+
 ## Usage
 
 ### Normal Operation

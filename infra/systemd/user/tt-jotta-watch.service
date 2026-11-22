@@ -1,0 +1,60 @@
+# TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_start:  %
+#  %ccm_git_repo: TermiteTowers %
+#  %ccm_git_branch: dev1 %
+#  %ccm_git_object_id: infra/systemd/user/tt-jotta-watch.service@223 %
+#  %ccm_git_author: mpegg %
+#  %ccm_git_author_email: mpegg@hotmail.com %
+#  %ccm_git_blob_sha: 68bcb3d5b16c401a81009da3e422696db5e089ef %
+#  %ccm_git_commit_id: 108e2380f35dbab2c1b12d57622577aef50446b4 %
+#  %ccm_git_commit_count: 223 %
+#  %ccm_git_commit_date: 2026-11-14 10:58:30 -0500 %
+#  %ccm_git_commit_author: mpegg %
+#  %ccm_git_commit_email: mpegg@hotmail.com %
+#  %ccm_git_commit_message: kuma monitor for jotta %
+#  %ccm_git_modify_date: 2026-11-14 10:58:31 %
+#  %ccm_git_file_last_modified: 2026-11-14 10:42:39 %
+#  %ccm_git_file_name: tt-jotta-watch.service %
+#  %ccm_git_path: infra/systemd/user/tt-jotta-watch.service %
+#  %ccm_git_language_mode: service %
+#  %ccm_git_file_type: text/plain %
+#  %ccm_git_file_encoding: us-ascii %
+#  %ccm_git_file_eol: LF %
+#  %ccm_git_exec: no %
+#  %ccm_git_size: 2225 %
+#  TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_end:  %  
+# Is anything actually reaching Jottacloud? Pushes the verdict to Uptime Kuma.
+#
+# USER unit, not a system unit with User=mpegg-adm. jotta-cli talks to jottad
+# over that user's local socket (127.0.0.1:14443) and reads state under
+# ~/.jottad, so the session has to be the real one. Same reason tt-backup-mail
+# and tt-backup-db-* are user units. mpegg-adm has Linger=yes, so the timer
+# fires without a logged-in session.
+#
+# EXIT CODES ARE SIGNAL, NOT NOISE
+#   0  verdict UP, pushed
+#   1  verdict DOWN, pushed        -> the unit also shows failed, locally visible
+#   2  could not push (token/network)
+#   3  signal unavailable or shape changed -> DOWN, never a false OK
+# Nothing here suppresses a non-zero exit: a silently failing monitor is the
+# failure this unit exists to catch.
+#
+# Install (one time):
+#   install -m 0644 infra/systemd/user/tt-jotta-watch.service ~/.config/systemd/user/
+#   install -m 0644 infra/systemd/user/tt-jotta-watch.timer   ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now tt-jotta-watch.timer
+#
+# The token lives in /etc/tt-secrets/dev1/env/kuma-push.env
+# (KUMA_JOTTA_PUSH_TOKEN), read by the script. It is deliberately NOT an
+# EnvironmentFile here, so the token never appears in `systemctl show` output.
+[Unit]
+Description=tt-jotta :: Jotta upload backlog watchdog
+Documentation=file:@REPO_DIR@/wiki/runbook-jotta-uploads-monitor.md
+After=network-online.target jottad.service
+
+[Service]
+Type=oneshot
+Environment=STALL_MINUTES=30
+Environment=JOTTAD_UNIT=jottad
+ExecStart=/usr/bin/python3 @REPO_DIR@/scripts/check-jotta-uploads.py
+# Long enough for `jotta-cli status` (30s) plus `list uploads` (30s) and the push.
+TimeoutStartSec=120
