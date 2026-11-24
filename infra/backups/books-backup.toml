@@ -1,0 +1,84 @@
+#  TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_start:  %
+#  %ccm_git_repo: TermiteTowers %
+#  %ccm_git_branch: dev1 %
+#  %ccm_git_object_id: infra/backups/books-backup.toml:227 %
+#  %ccm_git_author: Matthew Pegg %
+#  %ccm_git_author_email: mpegg@hotmail.com %
+#  %ccm_git_blob_sha: d926b590e8f120c0eb15980153cc9c24add24454 %
+#  %ccm_git_commit_id: 6e5f79d4d0cd8b3995bb18282548dd8d80a4ac26 %
+#  %ccm_git_commit_count: 227 %
+#  %ccm_git_commit_date: 2026-11-23 20:31:37 -0500 %
+#  %ccm_git_commit_author: Matthew Pegg %
+#  %ccm_git_commit_email: mpegg@hotmail.com %
+#  %ccm_git_commit_message: feat(backups): plan books backup and add Jottacloud prototype %
+#  %ccm_git_modify_date: 2026-11-23 20:31:39 %
+#  %ccm_git_file_last_modified: 2026-11-23 20:31:39 %
+#  %ccm_git_file_name: books-backup.toml %
+#  %ccm_git_path: infra/backups/books-backup.toml %
+#  %ccm_git_language_mode: toml %
+#  %ccm_git_file_type: text/plain %
+#  %ccm_git_file_encoding: us-ascii %
+#  %ccm_git_file_eol: CRLF %
+#  %ccm_git_exec: no %
+#  %ccm_git_size: 2415 %
+#  TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_end:  %  
+# Books library backup configuration.
+#
+# Public configuration only. The age recipient file contains a PUBLIC key and
+# is safe to commit; the matching private identity stays in the master-wrapped
+# keyring on the monolith and is never referenced here.
+
+[paths]
+# User-facing junction. The backing store is
+# C:/media.tt.omp/StorageDisks/OMP-UD14TD2/media.tt.omp/VG/books2025.
+library = "C:/media.tt.omp/VG/books2025"
+abs_config = "C:/media.tt.omp/metadata/audiobookshelf/config"
+abs_metadata = "C:/media.tt.omp/metadata/audiobookshelf/metadata"
+state_dir = "C:/media.tt.omp/metadata/backup/books"
+staging_dir = "C:/media.tt.omp/metadata/backup/books/staging"
+log_dir = "C:/media.tt.omp/metadata/logs/books-backup"
+
+[age]
+# Reuse the repo's classification tiers. "general" is the non-PHI/non-mail
+# tier. The private half of this recipient lives in the keyring on the monolith.
+tier = "general"
+recipient_file = "infra/backups/age/general.recipient"
+registry = "infra/backups/age/registry.json"
+# "auto" resolves from PATH, then the WinGet package layout.
+age_exe = "auto"
+zstd_exe = "auto"
+
+[jotta]
+cli = "C:/Program Files/Jottacloud/Update/Data/Current/jotta-cli.exe"
+# jotta-cli archive --remote=Books2025/... stores under Archive/Books2025/...
+remote_root = "Books2025"
+poll_seconds = 30
+upload_timeout_seconds = 21600
+wait_for_job = true
+
+[chunking]
+# 2 GiB uncompressed per chunk. The current largest book is about 0.33 GiB, so
+# no split is expected today; the split path exists for future audiobooks.
+max_chunk_bytes = 2147483648
+max_upload_part_bytes = 2147483648
+# Authors below both limits are bundled into one AUTHOR chunk. Ebooks are small;
+# re-uploading a 128 MiB bundle on a metadata change is cheaper than managing
+# dozens of tiny Jottacloud objects.
+small_author_bundle_max_bytes = 134217728
+small_author_bundle_max_books = 25
+# Content-hash files up to 8 MiB; larger media uses size + mtime unless --rehash.
+content_hash_max_bytes = 8388608
+split_huge_files = true
+
+[retention]
+keep_generations = 2
+tombstone_days = 30
+abs_db_days = 14
+manifest_weeks = 8
+
+[inventory]
+audio_extensions = [".mp3", ".m4b", ".m4a", ".flac", ".ogg", ".opus", ".aac", ".wav"]
+ebook_extensions = [".epub", ".mobi", ".azw", ".azw3", ".pdf", ".fb2", ".djvu", ".cbz", ".cbr"]
+skip_names = ["thumbs.db", "desktop.ini"]
+skip_dirs = [".calnotes"]
+exclude_abs = ["logs", "backups", "*.bak-*", "AudiobookshelfInstaller*.exe"]
