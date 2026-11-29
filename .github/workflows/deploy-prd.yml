@@ -1,18 +1,18 @@
 # TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_start:  %
 #  %ccm_git_repo: TermiteTowers %
-#  %ccm_git_branch: dev1 %
-#  %ccm_git_object_id: .github/workflows/deploy-prd.yml:170 %
+#  %ccm_git_branch: fix/deploy-prd-pip-guard %
+#  %ccm_git_object_id: .github/workflows/deploy-prd.yml:184 %
 #  %ccm_git_author: mpegg %
 #  %ccm_git_author_email: mpegg@hotmail.com %
-#  %ccm_git_blob_sha: 2e543969d1779580bf5ee2d997db5a6b566e33ed %
-#  %ccm_git_commit_id: 1031eeabb7a7ea4c48865765ab0553154429a3b9 %
-#  %ccm_git_commit_count: 170 %
-#  %ccm_git_commit_date: 2026-10-04 12:12:45 -0400 %
+#  %ccm_git_blob_sha: 75d20c459531eb01661cef2b40e4afdeeedafd02 %
+#  %ccm_git_commit_id: 2e05ca4bed5ba2c2d2f13f3827b99a31e29bfe0d %
+#  %ccm_git_commit_count: 184 %
+#  %ccm_git_commit_date: 2026-11-29 09:49:38 -0500 %
 #  %ccm_git_commit_author: mpegg %
 #  %ccm_git_commit_email: mpegg@hotmail.com %
-#  %ccm_git_commit_message: deploy-prd fix %
-#  %ccm_git_modify_date: 2026-10-04 12:12:46 %
-#  %ccm_git_file_last_modified: 2026-10-04 12:12:20 %
+#  %ccm_git_commit_message: ci(prd): guard pip install step on the presence of a packaging file %
+#  %ccm_git_modify_date: 2026-11-29 09:49:38 %
+#  %ccm_git_file_last_modified: 2026-11-29 09:49:24 %
 #  %ccm_git_file_name: deploy-prd.yml %
 #  %ccm_git_path: .github/workflows/deploy-prd.yml %
 #  %ccm_git_language_mode: yaml %
@@ -20,7 +20,7 @@
 #  %ccm_git_file_encoding: us-ascii %
 #  %ccm_git_file_eol: CRLF %
 #  %ccm_git_exec: no %
-#  %ccm_git_size: 1694 %
+#  %ccm_git_size: 2161 %
 #  TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_end:  %  
 name: Deploy Production
 
@@ -50,5 +50,11 @@ jobs:
         run: >-
           rsync -a --delete --exclude=.env --exclude=.venv --exclude=.git
           "$GITHUB_WORKSPACE/" /srv/prd/tt/
+      # The deploy itself is the rsync above. Nothing at this repo's root is an
+      # installable Python project (no pyproject.toml / setup.py / setup.cfg),
+      # so `pip install -e /srv/prd/tt` exits 1 immediately and turns an
+      # otherwise successful deploy red. Guard it rather than delete it, so the
+      # step comes back on its own if a root packaging file ever lands.
       - name: Install production dependencies
+        if: ${{ hashFiles('pyproject.toml', 'setup.py', 'setup.cfg') != '' }}
         run: /srv/prd/tt/.venv/bin/python -m pip install -e /srv/prd/tt
