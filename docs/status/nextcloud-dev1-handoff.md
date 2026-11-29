@@ -2,11 +2,12 @@
 <!-- %ccm_git_repo: TermiteTowers % -->
 <!-- %ccm_git_branch: dev1 % -->
 <!-- %ccm_git_path: docs/status/nextcloud-dev1-handoff.md % -->
-<!-- %ccm_git_object_id: docs/status/nextcloud-dev1-handoff.md@203 % -->
-<!-- %ccm_git_commit_date: 2026-11-09 14:06:35 -0500 % -->
+<!-- %ccm_git_object_id: docs/status/nextcloud-dev1-handoff.md@237 % -->
+<!-- %ccm_git_commit_date: 2026-11-29 12:31:45 -0500 % -->
 <!-- %ccm_git_commit_author: mpegg % -->
-<!-- %ccm_git_commit_message: promotion: manifest inventory, record generator, deploy archive/restore % -->
+<!-- %ccm_git_commit_message: nov doc update % -->
 <!-- TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_end:  % -->
+<!-- %git_commit_history: 2026-11-09 mpegg promotion: manifest inventory, record generator, deploy archive/restore -->
 # Handoff — Nextcloud live, dev1 tree, secrets moved
 
 **Written:** 2026-11-09
@@ -111,9 +112,13 @@ no error.
 2. Kuma monitor for Nextcloud: **HTTP(s)** on `http://10.10.64.1:9002/`, accepted `200-299`.
    Failures return `503`, so no keyword is required. (Kuma only shows a Keyword box for the
    `HTTP(s) - Keyword` monitor type.)
-3. Rotate the two leaked Kuma push tokens — DHCP (monitor 11) and DNS (monitor 12). Both are
-   hardcoded and both files carry a `tt-secrets.skip` marker that let them past the scanner.
-   Target: `/etc/tt-secrets/env/kuma-push.env`, honouring §4's ownership.
+3. ~~Rotate the two leaked Kuma push tokens — DHCP (monitor 11) and DNS (monitor 12).~~
+   **Done 2026-11-14.** All three Kuma push tokens (Jotta, DHCP, DNS) were regenerated and now
+   live as **bare tokens** in `/etc/tt-secrets/dev1/env/kuma-push.env` — note the per-tier root,
+   not the flat `/etc/tt-secrets/env/` this item originally named, and not a full push URL.
+   Both scripts lost their hardcoded values and their `tt-secrets.skip` markers. Rotating them
+   also proved neither script had ever read that file, so both now resolve the token
+   themselves and log a failed push instead of hiding it behind `curl | logger`.
 4. Remaining env sweep: `snipeit` (2 env + 2 `*_password.txt`), `tensorflow`, `watchyourlan`.
    `calendars` references `./env/calendars.env`, which **does not exist** anywhere.
    `immich` uses a project-local `.env` — decide separately.

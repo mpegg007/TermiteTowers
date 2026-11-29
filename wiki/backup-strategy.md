@@ -1,32 +1,40 @@
-<!--  TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_start:  %
-  %ccm_git_repo: TermiteTowers %
-  %ccm_git_branch: dev1 %
-  %ccm_git_object_id: wiki/backup-strategy.md:121 %
-  %ccm_git_author: mpegg %
-  %ccm_git_author_email: mpegg@hotmail.com %
-  %ccm_git_blob_sha: 5f0d8420b44fdcbeb08d478ac8da45cda0402f41 %
-  %ccm_git_commit_id: 4a1cbe1072eb42723822f202e3fcd45247e1aa03 %
-  %ccm_git_commit_count: 121 %
-  %ccm_git_commit_date: 2025-11-30 12:26:01 -0500 %
-  %ccm_git_commit_author: mpegg %
-  %ccm_git_commit_email: mpegg@hotmail.com %
-  %ccm_git_commit_message: cleanup %
-  %ccm_git_modify_date: 2025-11-30 12:27:21 %
-  %ccm_git_file_last_modified: 2025-11-30 12:27:21 %
-  %ccm_git_file_name: backup-strategy.md %
-  %ccm_git_path: wiki/backup-strategy.md %
-  %ccm_git_language_mode: markdown %
-  %ccm_git_file_type: text/plain %
-  %ccm_git_file_encoding: us-ascii %
-  %ccm_git_file_eol: CRLF %
-  %ccm_git_exec: no %
-  %ccm_git_size: 12553 %
-  TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_end:  %  -->
+<!-- TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_start:  % -->
+<!-- %ccm_git_repo: TermiteTowers % -->
+<!-- %ccm_git_branch: dev1 % -->
+<!-- %ccm_git_path: wiki/backup-strategy.md % -->
+<!-- %ccm_git_object_id: wiki/backup-strategy.md@237 % -->
+<!-- %ccm_git_commit_date: 2026-11-29 12:31:45 -0500 % -->
+<!-- %ccm_git_commit_author: mpegg % -->
+<!-- %ccm_git_commit_message: nov doc update % -->
+<!-- TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_end:  % -->
+<!-- %git_commit_history: 2025-11-30 mpegg cleanup -->
 <!-- %git_commit_history: november changes % -->
 # External Disk Backup Strategy
 
 ## Overview
 This document outlines the backup strategy for the TermiteTowers infrastructure using external USB disks to backup the NVMe storage pools.
+
+## "Is my backup current?" is three questions, not one
+
+A backup chain has links, and a healthy link hides the broken one behind it.
+Every false sense of safety this repo has had came from answering only one of
+these:
+
+| Question | Answered by | A green answer here does NOT mean |
+|---|---|---|
+| Is the service still **producing** data? | `tt_health_last_observed_timestamp_seconds` and `HealthIngestStale` | that the backup is fresh. A dead ingester behind a perfect dump is green on every mtime metric |
+| Did a **dump land on disk**? | `tt_backup_last_success_timestamp_seconds` and `BackupStale` | that the dump contains recent data, or that it left the host |
+| Did the dump reach **Jottacloud**? | `tt_jotta_root_uploading_files` and `HealthUploadLagging` | that whichever job produced it will run again tomorrow |
+
+The `tt-health` page puts these side by side for `tthealth` on its top row:
+CGM last reading → health dump age → awaiting upload. Reading left to right is
+reading the chain. See
+[`plans/health-ingest-freshness.md`](../plans/health-ingest-freshness.md) and
+[`wiki/runbook-prometheus.md`](runbook-prometheus.md) for the series and thresholds.
+
+The concrete lesson: 2026-11-13 has zero rows in `health.reading` and
+2026-11-14 has a 2d01h gap. The backup chain was healthy throughout, so the dumps
+were fresh, encrypted, uploaded, and contained nothing new.
 
 ## Current Storage Layout
 - **Primary Storage:** NVMe disks (ai_storage, ...)

@@ -2,11 +2,12 @@
 <!-- %ccm_git_repo: TermiteTowers % -->
 <!-- %ccm_git_branch: dev1 % -->
 <!-- %ccm_git_path: wiki/ports.md % -->
-<!-- %ccm_git_object_id: wiki/ports.md@218 % -->
-<!-- %ccm_git_commit_date: 2026-11-13 14:50:44 -0500 % -->
+<!-- %ccm_git_object_id: wiki/ports.md@237 % -->
+<!-- %ccm_git_commit_date: 2026-11-29 12:31:45 -0500 % -->
 <!-- %ccm_git_commit_author: mpegg % -->
-<!-- %ccm_git_commit_message: changes 261113 % -->
+<!-- %ccm_git_commit_message: nov doc update % -->
 <!-- TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_end:  % -->
+<!-- %git_commit_history: 2026-11-13 mpegg changes 261113 -->
 <!-- %git_commit_history: 2026-11-09 mpegg zoo.261109 -->
 <!-- %git_commit_history: 2026-10-31 mpegg fix(docs): correct the edge model — WAN 443 is DNATed to 3261 -->
 <!-- %git_commit_history: 2026-10-31 mpegg feat(nginx): expose wordbank and soundbank, make analacres hosts gate-ready -->
@@ -124,7 +125,7 @@ This page tracks host and service ports used across TermiteTowers using a system
 | node-exporter                  | (none — scraped on monitor net)  | —         | 9100           | Monitor   | ✅ **NEW**       |
 | watchYourLan                   | watchyourlan.termitetowers.ca    | 3730      | 8840           | Monitor   | ✅ **NEW**       |
 | NetAlertX                      | netalert.termitetowers.ca        | 3731      | 8840           | Monitor   | ✅ **NEW**       |
-| Grafana                        | grafana.termitetowers.ca         | 3721      | TBD            | Monitor   | 🕒 Planned       |
+| Grafana                        | grafana.termitetowers.ca         | 3721      | 3000           | Monitor   | ✅ loopback+login |
 | Log Aggregation                | logs.termitetowers.ca            | 3740      | TBD            | Monitor   | 🕒 Planned       |
 | Performance Monitoring         | perfmon.termitetowers.ca         | 3750      | TBD            | Monitor   | 🕒 Planned       |
 | Ollama API                     | ollama.termitetowers.ca          | 3800      | 11434          | AI        | 🔄 **TO MIGRATE**|
@@ -263,7 +264,7 @@ Monitoring & Ops (3700-3799):
 3700 - Uptime Kuma
 3710 - Dozzle (container logs)
 3720 - Prometheus (127.0.0.1 only; nginx + auth_basic)
-3721 - Grafana (future)
+3721 - Grafana (127.0.0.1 only; nginx + Grafana's own login, no auth_basic)
 3730 - watchYourLan
 3731 - NetAlertX
 3740 - Log aggregation (Syslog-ng)

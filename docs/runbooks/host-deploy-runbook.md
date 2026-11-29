@@ -2,11 +2,12 @@
 <!-- %ccm_git_repo: TermiteTowers % -->
 <!-- %ccm_git_branch: dev1 % -->
 <!-- %ccm_git_path: docs/runbooks/host-deploy-runbook.md % -->
-<!-- %ccm_git_object_id: docs/runbooks/host-deploy-runbook.md@207 % -->
-<!-- %ccm_git_commit_date: 2026-11-09 14:29:02 -0500 % -->
+<!-- %ccm_git_object_id: docs/runbooks/host-deploy-runbook.md@237 % -->
+<!-- %ccm_git_commit_date: 2026-11-29 12:31:45 -0500 % -->
 <!-- %ccm_git_commit_author: mpegg % -->
-<!-- %ccm_git_commit_message: docs: drop the dit tier; static validation becomes a CI gate on the promote branch % -->
+<!-- %ccm_git_commit_message: nov doc update % -->
 <!-- TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_end:  % -->
+<!-- %git_commit_history: 2026-11-09 mpegg docs: drop the dit tier; static validation becomes a CI gate on the promote branch -->
 <!-- %git_commit_history: 2026-11-09 mpegg promotion: manifest inventory, record generator, deploy archive/restore -->
 <!-- %git_commit_history: 2026-10-28 mpegg refactor(context): retire memory-bank and add -->
 # Host deploy runbook — bootstrapping a `<svc>-deploy` runner + `/srv/<env>/<svc>` prod dir
@@ -32,12 +33,31 @@
 > promote branch rather than a machine with a destination. Do not add a directory for
 > any of them.
 >
-> **Deploy record.** Each deploy writes `.deployed-manifest` and `.deployed-commit`
-> into `/srv/<env>/`, deliberately **outside** the run area, so `rsync --delete`
-> cannot reach them. The archive step runs immediately before the rsync and is fatal
-> on failure: it captures the bytes the deploy is about to destroy. Neither exists
-> until the first recorded deploy, which needs the repo variable
-> `TT_ARCHIVE_BOOTSTRAP=1` set for that one run.
+> **Deploy is plain rsync.** Each deploy is `actions/checkout@v4` followed by
+> `rsync -a --delete` onto `/srv/<env>/<svc>/`, and nothing else. That is the whole
+> deploy path (§2, Model A).
+>
+> **The deploy record is PARKED (2026-11-13).** The manifest / archive / record
+> machinery in `scripts/deploy/` is present but **not wired into any workflow**. No
+> deploy writes `.deployed-manifest`, `.deployed-commit` or an `archive/` tree today,
+> and no workflow reads `TT_ARCHIVE_BOOTSTRAP`.
+>
+> It was parked because it failed every push at the step that wrote the record. The
+> state directory was the **parent** of the run area, and that parent is not the deploy
+> user's: `/srv/dev1` is `mpegg-adm:tt-docker 0755`, `/srv/prd` is `root:root 0755`, and
+> both jobs run as `tt-deploy` (uid 2006, group `tt-deploy` only). The push died with
+> `/srv/dev1 is not writable; the deploy cannot record what is live`. The run area
+> itself passed only because it has its own owner.
+>
+> Resuming that work needs a state directory the deploy user owns, provisioned once as
+> root, with the per-environment directory beneath it:
+>
+> ```bash
+> sudo install -d -o <USER> -g <USER> -m 0750 /var/lib/<svc>-deploy
+> ```
+>
+> The scripts already require `--state-dir` with no default for exactly this reason.
+> See `plans/deploy-backup-by-rsync-diff.md`.
 
 ## 1. Naming contract
 

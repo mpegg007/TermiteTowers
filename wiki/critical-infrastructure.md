@@ -2,11 +2,12 @@
 <!-- %ccm_git_repo: TermiteTowers % -->
 <!-- %ccm_git_branch: dev1 % -->
 <!-- %ccm_git_path: wiki/critical-infrastructure.md % -->
-<!-- %ccm_git_object_id: wiki/critical-infrastructure.md@223 % -->
-<!-- %ccm_git_commit_date: 2026-11-14 10:58:30 -0500 % -->
+<!-- %ccm_git_object_id: wiki/critical-infrastructure.md@237 % -->
+<!-- %ccm_git_commit_date: 2026-11-29 12:31:45 -0500 % -->
 <!-- %ccm_git_commit_author: mpegg % -->
-<!-- %ccm_git_commit_message: kuma monitor for jotta % -->
+<!-- %ccm_git_commit_message: nov doc update % -->
 <!-- TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_end:  % -->
+<!-- %git_commit_history: 2026-11-14 mpegg kuma monitor for jotta -->
 <!-- %git_commit_history: 2026-11-13 mpegg changes 261113 -->
 <!-- %git_commit_history: 2025-12-15 mpegg monday drop -->
 # Critical Infrastructure Services
@@ -62,7 +63,13 @@ This document identifies the core services required for basic network operation.
   authority on "is it up right now".
 - `prometheus-dev1` - Metrics, rule evaluation and capacity trending
   (127.0.0.1:3720, authenticated vhost). Answers "how fast is it filling".
+- `grafana-dev1` - Dashboards over that data (127.0.0.1:3721, own login,
+  gate-ready vhost). Presentation only: it writes nothing and holds no alert
+  rules, so losing it costs a page, not a signal.
 - `node-exporter-dev1` - Host metrics feed for Prometheus (no published port).
+- `cadvisor-dev1` - Per-container CPU, memory, restarts and OOM feed for
+  Prometheus (no published port). Added 2026-11-15 after Docker 29 turned out to
+  export no `container_*` series at all; without it a crash loop is invisible.
 - `dozzle-dev1` - Docker container log viewer (port 3710)
 - `tt-jotta-watch.timer` - Jotta upload backlog watchdog (systemd **user** unit,
   every 10 min). Feeds the `Jotta uploads` Kuma Push monitor. Answers "is the
@@ -74,7 +81,11 @@ Specifically: with `node-exporter-dev1` down, Prometheus cannot see filesystem
 capacity, so every disk alert is blind - the failure is silent, which is why
 `TargetDown` and `HostDown` exist. With `prometheus-dev1` down, trends and
 backup-freshness alerting stop, but Uptime Kuma still reports availability.
-Runbooks: [`runbook-prometheus.md`](runbook-prometheus.md).
+With `cadvisor-dev1` down, the container alerts and the Containers dashboard go
+blind, which reads as calm rather than as blindness.
+
+Runbooks: [`runbook-prometheus.md`](runbook-prometheus.md),
+[`runbook-grafana.md`](runbook-grafana.md).
 
 ## Service Dependencies
 

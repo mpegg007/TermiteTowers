@@ -1,27 +1,13 @@
-<!--  TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_start:  %
-  %ccm_git_repo: TermiteTowers %
-  %ccm_git_branch: dev1 %
-  %ccm_git_object_id: wiki/script-standards.md:121 %
-  %ccm_git_author: mpegg %
-  %ccm_git_author_email: mpegg@hotmail.com %
-  %ccm_git_blob_sha: e966f5c8b0195d83b46ecccdda532b8384bbe045 %
-  %ccm_git_commit_id: 4a1cbe1072eb42723822f202e3fcd45247e1aa03 %
-  %ccm_git_commit_count: 121 %
-  %ccm_git_commit_date: 2025-11-30 12:26:01 -0500 %
-  %ccm_git_commit_author: mpegg %
-  %ccm_git_commit_email: mpegg@hotmail.com %
-  %ccm_git_commit_message: cleanup %
-  %ccm_git_modify_date: 2025-11-30 12:27:22 %
-  %ccm_git_file_last_modified: 2025-11-30 12:27:22 %
-  %ccm_git_file_name: script-standards.md %
-  %ccm_git_path: wiki/script-standards.md %
-  %ccm_git_language_mode: markdown %
-  %ccm_git_file_type: text/plain %
-  %ccm_git_file_encoding: utf-8 %
-  %ccm_git_file_eol: CRLF %
-  %ccm_git_exec: no %
-  %ccm_git_size: 6255 %
-  TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_end:  %  -->
+<!-- TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_start:  % -->
+<!-- %ccm_git_repo: TermiteTowers % -->
+<!-- %ccm_git_branch: dev1 % -->
+<!-- %ccm_git_path: wiki/script-standards.md % -->
+<!-- %ccm_git_object_id: wiki/script-standards.md@237 % -->
+<!-- %ccm_git_commit_date: 2026-11-29 12:31:45 -0500 % -->
+<!-- %ccm_git_commit_author: mpegg % -->
+<!-- %ccm_git_commit_message: nov doc update % -->
+<!-- TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_end:  % -->
+<!-- %git_commit_history: 2025-11-30 mpegg cleanup -->
 <!-- %git_commit_history: november changes % -->
 # Script Standards
 
@@ -252,7 +238,7 @@ echo "  systemctl status service-name"
 ### Good Script Structure
 See these reference implementations:
 - `scripts/backup-to-external.sh` - Comprehensive logging for backup operations
-- `scripts/deploy-prometheus-tensorflow.sh` - Multi-step deployment with progress tracking
+- `scripts/deploy-grafana.sh` - Multi-step deployment with validation and a verify-only mode
 - `scripts/nginx-enable-site.sh` - Simple script with clear error messages
 
 ### Key Principles

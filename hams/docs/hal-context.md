@@ -2,11 +2,12 @@
 <!-- %ccm_git_repo: TermiteTowers % -->
 <!-- %ccm_git_branch: dev1 % -->
 <!-- %ccm_git_path: hams/docs/hal-context.md % -->
-<!-- %ccm_git_object_id: hams/docs/hal-context.md@222 % -->
-<!-- %ccm_git_commit_date: 2026-11-13 19:48:39 -0500 % -->
+<!-- %ccm_git_object_id: hams/docs/hal-context.md@237 % -->
+<!-- %ccm_git_commit_date: 2026-11-29 12:31:45 -0500 % -->
 <!-- %ccm_git_commit_author: mpegg % -->
-<!-- %ccm_git_commit_message: database doc updates % -->
+<!-- %ccm_git_commit_message: nov doc update % -->
 <!-- TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_end:  % -->
+<!-- %git_commit_history: 2026-11-13 mpegg database doc updates -->
 <!-- %git_commit_history: 2026-10-29 mpegg mkdocs updates -->
 <!-- %git_commit_history: 2026-10-28 mpegg misc updates -->
 <!-- %git_commit_history: 2026-10-10 mpegg docs(hal): correct stale audit facts against live HA -->
@@ -26,6 +27,7 @@
 > doc shortens discovery; it never authorizes an action.
 
 - **Last refreshed:** 2026-10-29 (bedroom TV now ends with the **episode**, not a 50-minute timer: `automation.bedroom-tv-off-at-episode-end` consumes a Plex webhook `tt_plex_bedtime` -> `media.scrobble` at 90% watched, gated on `input_boolean.matt_tv_finish_episode` (latched by `script.matt_bedtime_winddown`, which no longer issues `remote.turn_off`) or `binary_sensor.bedroom_asleep`; `automation.bedroom-tv-off-hard-cap` is the 02:30 backstop. Daylight also fires on the **insulin return**: `automation.matt-daylight-on-insulin-return` = fridge reopen + `input_boolean.matt_insulin_trip` + `input_boolean.matt_shower_today`, 05:00-11:00, with `matt-office-daytime-after-shower` narrowed to an 08:00-12:00 fallback; `scene.daytime` trimmed 14 -> 6 lights; automation inventory **54**, `input_boolean` **11**; 2026-10-18 (`steve_morning_greeting` now triggers on the 45 s debounced `mwave_1stbath_presence_confirmed` and speaks a dry H.U.E.-register line — wording only, since `alexa_devices` delivers the fixed Alexa voice and the 1st Bath has no Cast/ESP32 speaker; 2026-10-15: insulin-trip identity latch: `input_boolean.matt_insulin_trip` + `automation.matt-insulin_trip-arm`, gating `matt-morning-macro-auto` and `matt-shower-detected`; `matt-office-daytime-after-shower` bounded 05:00–12:00; automation inventory **51**, `mister_p_door_indicator` newly listed; 2026-10-14: mmWave anonymity + 30 s keep-time floor + `mwave_1stbath_presence_confirmed` debounce helper; as-of 2026-10-13: contact count 4 + lamp single-writer / catio-indicator precedence; remaining sections as-of 2026-09-15)
+- **Front door lock facts refreshed 2026-11-29** (§2 physical notes and §7 only — the rest of this file remains as-of 2026-10-29): `lock.termite_towers` is a U-Tec U-Bolt-Pro-WiFi reached **only** via the SmartThings cloud, exposes **only** `lock` + battery, and is **push-only**. Do not treat its `locked` as proof of an engaged deadbolt.
 - **Maintained by:** regenerated from the `hal-mcp` MCP tools (see "How to refresh")
 - **Related docs (one leads to another):**
   - [SKILL.md](SKILL.md) — HA development skill (triggers on "HAL")
@@ -80,6 +82,7 @@ own `nextcloud` database on the host cluster.
 Physical notes:
 - **Basement is L-shaped ~18×40 ft with a 6×12 ft corner missing, heavily obstructed.** The boiler lives down here (`esp32_boiler`). One PIR/one mmWave is not enough; planned for 3 mmWave zones + PIR at entry.
 - Front door is a **Ring** (motion/ding events + camera) with **no open/closed contact sensor**.
+- **Front door lock: `lock.termite_towers`** — U-Tec **U-Bolt-Pro-WiFi**, firmware `01.44.0023`, area `entry`, reached **only** through the **SmartThings cloud** (config entry "Home", `01JSAR4Q5YTB1WK17CJZGPH35F`); no local radio path. It exposes **exactly two entities** — `lock.termite_towers` and `sensor.termite_towers_battery`, `supported_features: 0` — with **no tamper, no door-position, no jam and no `lockCodes` capability**. An engaged deadbolt therefore **cannot be proven in software**; see the §7 entry and [`../../docs/investigations/front-door-lock-trust.md`](../../docs/investigations/front-door-lock-trust.md).
 - Cat spaces: **Catio** (outdoor two-level cat deck — lower off the Laundry, upper off the Bedroom) and **Cattic** (the walkable attic; detail in [house-layout.md](house-layout.md) §2.8).
 
 ---
@@ -163,8 +166,16 @@ motion**.
 
 ## 5. Automation inventory (SLOW — partial detail, regenerate for full)
 
-**51** automations exist (`44 on` / `7 off` as of 2026-10-15; query returned `partial:false`).
+**60** automations exist (`52 on` / `8 off`, measured live 2026-11-29 via
+`states.automation`; the previous note of 51 / 44+7 was as-of 2026-10-15 and is stale).
 Fully-inspected ones are described below; the rest are name-only.
+
+The 60 is **not reconciled** against the 51-name list further down. Known additions since
+2026-10-15 are the front-door set: 2026-11-28 — `front_door_auto_lock`,
+`lock_feed_stale_alert`, `smartthings_subscription_self_heal`; 2026-11-29 —
+`front_door_night_verify`, `front_door_alert_ack`, `front_door_health_watchdog`,
+`front_door_weekly_test`. The remaining delta was not enumerated. Background:
+[`../../docs/investigations/front-door-lock-trust.md`](../../docs/investigations/front-door-lock-trust.md).
 
 > A name-only list of **40** was recorded here through 2026-09-15. It silently omitted **12** automations —
 > the eight live members of the bedroom door-latch chain, plus `catio_door_indicator`,
@@ -233,6 +244,7 @@ detailed above — `bedroom_door_closed_arms_sleep`, `bedroom_door_closed_settle
 - **`scene.daytime` whitens the 2nd-floor lights.** It sets `light.bulb_secondfloor_stair_hallway` (5000 K @199) and `light.bulb_masterbath_ceiling_light` (5000 K @184), applied by `automation.matt_office_daytime_after_shower` — so a night-time red night path can jump to bright white when that chain fires.
 - **`mwave-basement` is battery-powered** — battery mmWave can be slow to trigger/clear; prefer mains for "hold the lights" duty.
 - **mmWave false-positives** from heat/fans: keep basement mmWave pointed away from the boiler and vents, mount high and angled down.
+- **The front door lock cannot be polled, and its silence has no error signature (measured 2026-11-29).** `homeassistant.update_entity` returns success on `lock.termite_towers` and **`last_updated` does not move** (epoch `1795963785.272584` identical before and after); `homeassistant.reload_config_entry` *does* force a real read (`sensor.front_door_last_sync` → `0`) but blips **every** SmartThings device because the reload cannot be scoped to one entity. So `automation.smartthings_subscription_self_heal` — a reload every 6 h — **is** the poll, and any staleness threshold above 6 h is unreachable: the original 12 h "feed stale" template could never fire and was green the whole time. And the dead subscription looks healthy — it stays open, heartbeats every ~60 s and delivers **no device events**, which is how the front door sat unlocked for **17 h 21 m** on 2026-11-27/28 while HA reported `locked`. Built in response: 7 h no-contact detection, an unconditional nightly `lock.lock` that verifies itself, reload-backed 23:15/01:15 sweeps, and an escalation ladder that repeats until a human acknowledges. Record: [`../../docs/investigations/front-door-lock-trust.md`](../../docs/investigations/front-door-lock-trust.md) · procedure: [`../../docs/runbooks/front-door-lock-assurance.md`](../../docs/runbooks/front-door-lock-assurance.md).
 - **Node-RED** add-on is stopped and being considered for removal; flows are deleted on uninstall — back up first. No HA-side references to it.
 - **`light.bulb_living_tablelamp` has exactly one writer — `automation.catio_door_indicator` (verified 2026-10-13).** It renders a three-state precedence: **red** `rgb 255,0,0` @100 % = front door (`lock.termite_towers`) unlocked; **amber** `rgb 255,40,0` @40 % = either catio-access contact open (`binary_sensor.catio_door` or `binary_sensor.cat_door`); **green** `rgb 58,255,47` @36 % = all clear. Two traps worth knowing before touching it: (a) `automation.glucose_over_7` used to drive this lamp by **device id** (`1271c800e7c03abe59660ffcf3b81b1e`, `type: flash`), which an entity-id grep does **not** reveal — it was deleted 2026-10-13 (`unique_id 1775864309612`), so any new lamp writer must be added deliberately and audited by device UUID as well as entity id; (b) red and amber are near-identical hues (0° vs 9.4°) separated **only by brightness** (100 % vs 40 %), so do not "tidy" red's brightness down to match amber — the precedence would disappear. `binary_sensor.cat_door` (cat door behind the shelf, paired 2026-10-13) had **unverified polarity** until the magnet was **physically adjusted** on 2026-10-13; the contact then produced its first sustained states — **9 h 25 m `on` overnight** and **3 h 47 m `off` the next morning** — which corroborate the standard `off` = closed mapping. It is now **chattering**, though: most of its **85 rows in 30 h** are off/on pairs 0.2–4.5 s apart, the same marginal-magnet-gap signature `bedroom_door` had before its 2026-09-24 magnet move, and every edge fires the indicator. Details: [zigbee-door-sensor-rollout.md](zigbee-door-sensor-rollout.md) § Verification note 2026-10-13 + § Update 2026-10-14.
 - **`light.mister_p_rgbcw_lightbulb` has exactly one writer — `automation.mister_p_door_indicator` (created 2026-10-14).** Second indicator lamp (Tuya local, Living Room, `hs` + `color_temp`). Before this it had **zero** writers — which is literally why its owner reported it "did not change colour". Three states: **red** `rgb 255,0,0` @100 % = front door unlocked, always, no time gate; **yellow** `rgb 255,200,0` @60 % = a catio-access contact open **and dark**; **green** `rgb 58,255,47` @36 % = otherwise. Three things to know before touching it: (a) **green also covers "a catio door is open, but it is daytime"** — those doors are open by design all day, so a daytime open door is deliberately *not* flagged, and green means "no action required" rather than "all closed" (do not un-gate yellow — that is the amber-all-day problem, and the time box was an explicit owner request); (b) it carries **`sun` triggers on `sunset` and `sunrise`** in addition to the door/lock triggers, because the yellow/green verdict depends on the sun — without them a door already open at nightfall would never turn yellow nor return to green at dawn, and HA's sun trigger offers **only** `sunset`/`sunrise` (there is no native `dusk` trigger), so the `condition: sun` is aligned to `after: sunset` / `before: sunrise` to keep trigger and condition on identical edges; (c) it does **not** touch `light.bulb_living_tablelamp`, which keeps its own red/**amber**/green scheme — the two lamps intentionally use **different** middle colours (amber `255,40,0` vs yellow `255,200,0`).

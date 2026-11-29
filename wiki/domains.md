@@ -2,11 +2,12 @@
 <!-- %ccm_git_repo: TermiteTowers % -->
 <!-- %ccm_git_branch: dev1 % -->
 <!-- %ccm_git_path: wiki/domains.md % -->
-<!-- %ccm_git_object_id: wiki/domains.md@200 % -->
-<!-- %ccm_git_commit_date: 2026-11-09 10:16:57 -0500 % -->
+<!-- %ccm_git_object_id: wiki/domains.md@237 % -->
+<!-- %ccm_git_commit_date: 2026-11-29 12:31:45 -0500 % -->
 <!-- %ccm_git_commit_author: mpegg % -->
-<!-- %ccm_git_commit_message: zoo.261109 % -->
+<!-- %ccm_git_commit_message: nov doc update % -->
 <!-- TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_end:  % -->
+<!-- %git_commit_history: 2026-11-09 mpegg zoo.261109 -->
 <!-- %git_commit_history: 2026-10-31 mpegg feat(nginx): expose wordbank and soundbank, make analacres hosts gate-ready -->
 <!-- %git_commit_history: 2026-09-25 mpegg chore(homarr): retire Homarr - configured but never used day to day -->
  <!-- %git_commit_history: 2025-10-10 mpegg  big update  -->
@@ -89,6 +90,27 @@ any vhost: the gate lives in one included snippet. See `runbook-authelia.md`.
 Note the listener choice: the analacres.ca family does not arrive on 443. Ports
 on the reverse proxy are therefore not a per-service allocation here — one
 forward, many hostnames.
+
+## Split-Horizon Resolution (LAN)
+
+LAN clients resolve the public service domains to the internal reverse proxy
+(`192.168.1.10`) instead of hairpinning out to the WAN address. This is done
+**only in Pi-hole**, as A-record overrides in `misc.dnsmasq_lines`
+(`/etc/pihole/pihole.toml`) — never as PowerDNS authoritative zones, because a
+local shadow zone would answer MX/TXT with NODATA and break mail.
+
+| Name | Internal A | Mechanism / notes |
+|---|---|---|
+| `termitetowers.ca` and every subdomain | `192.168.1.10` | `address=` wildcard; cert covers `*.termitetowers.ca` + apex; services on 443 |
+| `justanotherhuman.ca`, `www.justanotherhuman.ca` | `192.168.1.10` | `host-record=` (no wildcard: cert is apex+www only, so `pics.` stays public); served on 3259/3260 |
+| `filebank`, `wordbank`, `soundbank`, `memorylab` under `analacres.ca` | `192.168.1.10` | `host-record=`; served on 3261. `analacres.ca` apex and `www` deliberately stay public (GoDaddy-hosted) |
+
+MX, SPF/TXT, DMARC and all other non-A records are still resolved from public
+DNS, so mail is unaffected. The three PowerDNS shadow zones
+(`termitetowers.ca`, `justanotherhuman.ca`, `analacres.ca`) were deleted on
+2026-11-27; PowerDNS is authoritative only for the internal `.omp` families and
+`1.168.192.in-addr.arpa` (the empty `4.168.192.in-addr.arpa` zone was removed
+and its Pi-hole forward dropped).
 
 ## Planned Services for analacres.ca
 

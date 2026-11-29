@@ -2,11 +2,12 @@
 <!-- %ccm_git_repo: TermiteTowers % -->
 <!-- %ccm_git_branch: dev1 % -->
 <!-- %ccm_git_path: docs/design/promotion-model.md % -->
-<!-- %ccm_git_object_id: docs/design/promotion-model.md@218 % -->
-<!-- %ccm_git_commit_date: 2026-11-13 14:50:44 -0500 % -->
+<!-- %ccm_git_object_id: docs/design/promotion-model.md@237 % -->
+<!-- %ccm_git_commit_date: 2026-11-29 12:31:45 -0500 % -->
 <!-- %ccm_git_commit_author: mpegg % -->
-<!-- %ccm_git_commit_message: changes 261113 % -->
+<!-- %ccm_git_commit_message: nov doc update % -->
 <!-- TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_end:  % -->
+<!-- %git_commit_history: 2026-11-13 mpegg changes 261113 -->
 <!-- %git_commit_history: 2026-11-09 mpegg promote: two artifacts only — manifest and record; inventory removed (D20) -->
 <!-- %git_commit_history: 2026-11-09 mpegg docs: package spec — curated selection between inventory and record -->
 <!-- %git_commit_history: 2026-11-09 mpegg docs: remove the last dit references from the flow and audit sections -->
@@ -439,14 +440,39 @@ and [`deploy-prd.yml`](../.github/workflows/deploy-prd.yml).
 
 ### 6.1 Deployed state markers
 
-The deploy writes two files into `/srv/<tier>/` — **outside the run area**, not
-inside it. Inside, `.deployed-manifest` would be an untracked file, which violates
-the authorised-untracked invariant and forces that invariant to carve out an
-exception for the one file whose job is to describe exceptions.
+> **PARKED 2026-11-13 — read §6.1 and §6.2 as a design to resume, not as a description.**
+> Neither workflow writes or reads any of this any more: `deploy-dev1.yml` and
+> `deploy-prd.yml` are a plain `actions/checkout@v4` + `rsync -a --delete` onto
+> `/srv/<tier>/tt/`. The record step failed every dev1 push, and it was removed rather
+> than patched on the spot. The scripts stay in `scripts/deploy/` and their tests pass,
+> but nothing in the deploy path invokes them.
+
+When resumed, the deploy would write two files into a state directory the deploy user
+owns — **outside the run area**, not inside it. Inside, `.deployed-manifest` would be an
+untracked file, which violates the authorised-untracked invariant and forces that
+invariant to carve out an exception for the one file whose job is to describe exceptions.
 
 - `.deployed-manifest` — a sorted listing of `TYPE<TAB>VALUE<TAB>PATH` for every
   deployed file (`F`, sha256) and symlink (`L`, target string)
 - `.deployed-commit` — the commit the deploy came from, informational for humans
+
+**The state directory cannot be `/srv/<tier>/`, which is what this document first said.**
+`/srv/dev1` is `mpegg-adm:tt-docker 0755` and `/srv/prd` is `root:root 0755`, while both
+deploy jobs run as `tt-deploy` (uid 2006, group `tt-deploy` only), so neither is
+writable by the deploy. That is the failure the parked work hit on 2026-11-13:
+`/srv/dev1 is not writable; the deploy cannot record what is live`. It requires a
+directory the deploy user owns, provisioned once as root, with the per-tier directory
+beneath it created on first use:
+
+```bash
+sudo install -d -o tt-deploy -g tt-deploy -m 0750 /var/lib/tt-deploy
+```
+
+`--state-dir` is therefore a required argument with no default. The obvious default —
+the parent of the run area — is the broken location, and a default that is wrong is
+worse than an argument that is required, because it fails at a distance from the cause.
+The precondition lives in [`lib-deploy-state.sh`](../scripts/deploy/lib-deploy-state.sh)
+so the archive and record steps cannot disagree about it.
 
 **Implementation note, and a correction to this document's first draft:** drift is
 computed against the hash manifest, **not** against the git tree of

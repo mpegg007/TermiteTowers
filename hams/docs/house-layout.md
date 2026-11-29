@@ -2,11 +2,12 @@
 <!-- %ccm_git_repo: TermiteTowers % -->
 <!-- %ccm_git_branch: dev1 % -->
 <!-- %ccm_git_path: hams/docs/house-layout.md % -->
-<!-- %ccm_git_object_id: hams/docs/house-layout.md@195 % -->
-<!-- %ccm_git_commit_date: 2026-10-29 21:42:03 -0400 % -->
+<!-- %ccm_git_object_id: hams/docs/house-layout.md@237 % -->
+<!-- %ccm_git_commit_date: 2026-11-29 12:31:45 -0500 % -->
 <!-- %ccm_git_commit_author: mpegg % -->
-<!-- %ccm_git_commit_message: mkdocs updates % -->
+<!-- %ccm_git_commit_message: nov doc update % -->
 <!-- TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_end:  % -->
+<!-- %git_commit_history: 2026-10-29 mpegg mkdocs updates -->
 <!-- %git_commit_history: 2026-10-28 mpegg misc updates -->
 <!-- %git_commit_history: 2026-10-06 mpegg house layout + vacuum maps: stair = ceiling-height connector, no floor ownership -->
  <!-- %git_commit_history: 2026-10-06 mpegg  vacuum maps + house layout: stair geometry refined (two-run switchback, 2 ft second-floor offset)  -->
@@ -189,7 +190,10 @@ split measures.
 - **Basement** (`level: -1`) is **L-shaped — ~18 × 40 ft with a 6 × 12 ft corner
   missing, heavily obstructed**. The boiler lives down here
   (`sensor.esp32_boiler_*`). One PIR plus one mmWave is not enough coverage; the
-  plan is 3 mmWave zones + a PIR at the entry.
+  plan is 3 mmWave zones + a PIR at the entry. The existing radar,
+  `mwave-basement`, is **attached to the front of the boiler, overlooking the
+  worktable along the west wall, and faces north** *(user-provided, 2026-11-27)* —
+  mounting detail in §4.3.
 - **Sauna** has **no light and no switch** — its only signals are the door contact
   (`binary_sensor.sauna_door`) and the `sauna-temp` probe. Its door **swings into
   the narrow 1st Bath**, and a **wall separates the Sauna from the Green Room**
@@ -387,7 +391,7 @@ This is the table that matters. "Presence" = `binary_sensor.mwave_<room>_presenc
 | Room | mmWave presence entity | Extra |
 |---|---|---|
 | Bathroom (1st) | `binary_sensor.mwave_1stbath_presence` | |
-| Basement | `binary_sensor.mwave_basement_presence` | + PIR `binary_sensor.pir_basement_occupancy` |
+| Basement | `binary_sensor.mwave_basement_presence` | + PIR `binary_sensor.pir_basement_occupancy`; mount: front of boiler, faces **north** over the west-wall worktable (§4.3) |
 | Bedroom | `binary_sensor.mwave_bedroom_presence` | |
 | Entry | `binary_sensor.mwave_entry_presence` | |
 | Kitchen | `binary_sensor.mwave_kitchen_presence` | |
@@ -424,6 +428,29 @@ Consequences to design around:
   between) — and that inference is unreliable.
 - **The Library and both Hallways are the most-used unmonitored spaces** — the
   night routine walks through them (see [routines.md](routines.md)).
+
+### 4.3 Where the presence sensors are physically mounted
+
+The registry records the **area**, never the wall, the aim, or the height — so
+"where is that thing?" is unanswerable from HA alone. Mounts are recorded here as
+they are confirmed. Only the basement radar is documented so far; the rest are
+**unrecorded** — ask, do not infer from the area.
+
+| Sensor | Physical mount | Beam / aim |
+|---|---|---|
+| `mwave-basement` | **Attached to the front face of the boiler**, overlooking the **worktable along the west wall** *(user-provided, 2026-11-27)* | **Faces north** — out from the boiler front, across the worktable |
+
+Why the aim matters:
+
+- Mounted on the boiler's front and **facing north**, the beam looks at the
+  worktable rather than at the boiler shell and flue. That is the same
+  anti-false-positive rule as [hal-context.md §7](hal-context.md): keep basement
+  mmWave away from boiler heat and vents, mounted high and angled down. **Do not
+  re-aim it back toward the boiler.**
+- `mwave-basement` is the **battery-powered** radar
+  (`sensor.mwave_basement_battery`), so it triggers and clears slowly
+  ([hal-context.md §7](hal-context.md)); don't lean on it alone to hold basement
+  lights.
 
 ---
 
@@ -595,3 +622,7 @@ presence sensor, a renamed contact. Reads to re-run:
 2. `hal-mcp__ha_search` with `domain_filter=binary_sensor` — presence/contact inventory.
 3. `hal-mcp__ha_get_device` on any `mwave-*` / `pir-*` / powerstrip device — the
    canonical area + entity list (authoritative over friendly names).
+
+**Physical mounts are not in the registry.** An area says *which room*, never
+*which wall, aimed where, at what height* — record those in §4.3 as they are
+confirmed, because nothing in HA can answer "where is that thing attached?".

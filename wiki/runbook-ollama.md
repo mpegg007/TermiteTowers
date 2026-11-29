@@ -1,27 +1,13 @@
-<!--  TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_start:  %
-  %ccm_git_repo: TermiteTowers %
-  %ccm_git_branch: dev1 %
-  %ccm_git_object_id: wiki/runbook-ollama.md:147 %
-  %ccm_git_author: mpegg %
-  %ccm_git_author_email: mpegg@hotmail.com %
-  %ccm_git_blob_sha: 44d6bea22cbe87a163c7232b7cd324c8192d693e %
-  %ccm_git_commit_id: 875dba4d1edbc0fb2fe425346b22faa6070d5e41 %
-  %ccm_git_commit_count: 147 %
-  %ccm_git_commit_date: 2026-06-10 17:10:31 -0400 %
-  %ccm_git_commit_author: mpegg %
-  %ccm_git_commit_email: mpegg@hotmail.com %
-  %ccm_git_commit_message: june bulk update %
-  %ccm_git_modify_date: 2026-06-10 17:10:33 %
-  %ccm_git_file_last_modified: 2026-06-10 17:10:33 %
-  %ccm_git_file_name: runbook-ollama.md %
-  %ccm_git_path: wiki/runbook-ollama.md %
-  %ccm_git_language_mode: markdown %
-  %ccm_git_file_type: text/plain %
-  %ccm_git_file_encoding: us-ascii %
-  %ccm_git_file_eol: CRLF %
-  %ccm_git_exec: no %
-  %ccm_git_size: 7222 %
-  TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_end:  %  -->
+<!-- TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_start:  % -->
+<!-- %ccm_git_repo: TermiteTowers % -->
+<!-- %ccm_git_branch: dev1 % -->
+<!-- %ccm_git_path: wiki/runbook-ollama.md % -->
+<!-- %ccm_git_object_id: wiki/runbook-ollama.md@237 % -->
+<!-- %ccm_git_commit_date: 2026-11-29 12:31:45 -0500 % -->
+<!-- %ccm_git_commit_author: mpegg % -->
+<!-- %ccm_git_commit_message: nov doc update % -->
+<!-- TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_end:  % -->
+<!-- %git_commit_history: 2026-06-10 mpegg june bulk update -->
 <!--
 -->
 
@@ -218,4 +204,124 @@ no longer needed with `sudo rm -rf /usr/lib/ollama-<old-version>`.
   `ollama:tt-ai-storage` (shared storage group), and models live in
   `/mnt/ai_storage/models/ollama`.
 - Do not disable the service during the upgrade; a plain `stop`/`start` is enough.
+
+## VRAM budget and compositor crashes
+
+The 5060 Ti draws the desktop. All four connectors — `DP-1`, `DP-2`, `DP-3`,
+`HDMI-A-1` — report `connected` on `card1` (`nvidia-drm`), while the `amdgpu`
+iGPU has nothing attached. Model memory and framebuffer memory therefore come
+out of one 15.5 GiB budget, and there is no isolation between them.
+
+### The symptom
+
+The GNOME Wayland compositor is SIGKILLed, the session collapses to the GDM
+greeter, and the kernel logs an `NVRM: VM: invalid mmap` burst. Observed twice:
+
+| When | Preceding CUDA activity |
+|---|---|
+| 2026-11-14 18:10:35 | 32,256 → 34,304-token prompt processing, ~860 tok/s |
+| 2026-11-28 08:09:00 | model loaded 08:03:40, evicted ~08:08:41 (5 min keep-alive), killed 19 s later |
+
+```
+gnome-shell: (EE) failed to read Wayland events: Broken pipe
+systemd[..]: org.gnome.Shell@wayland.service: Main process exited, code=killed, status=9/KILL
+kernel: NVRM: VM: invalid mmap      # x36
+```
+
+A SIGKILL is uncatchable and leaves no core, and the session runs with
+`Max core file size 0`, so there is never an artifact in `/var/crash`. Do not go
+looking for a core dump — none can exist. Confirm the pattern instead:
+
+```bash
+journalctl -b 0 -g "status=9/KILL" --no-pager
+journalctl -t tt-gpu-vram | grep -B60 "NVRM: VM: invalid mmap"
+```
+
+This is **not** a reboot: `who -b`, `uptime -s` and `journalctl --list-boots`
+are unchanged across it, which is how the two were originally conflated. A
+second false positive is Pi-hole "blocking was off" — that is
+`FTLCONF_dns_blocking_active: 'false'` in `infra/docker/pihole-dev1.yml`, set
+since 2026-11-15, and survives no restart because it never needed one.
+
+### The budget
+
+`OLLAMA_CONTEXT_LENGTH` is the risk knob, because the KV cache scales with it:
+~160 MiB per 1 K tokens for an 8.65 GiB model. At the old value of 64000 that is
+~10 GiB of KV alone, on top of a 7.5 GiB model. llama.cpp says so itself:
+
+```
+CUDA0 (RTX 5060 Ti) | 15839 = 14362 + (9031 = 7487 + 1280 + 264) + (-7554)
+```
+
+The limits live in `infra/systemd/ollama-dev1.service.d/20-memory.conf`:
+
+| Variable | Value | Why |
+|---|---|---|
+| `OLLAMA_CONTEXT_LENGTH` | `16384` | Caps KV near 2.5 GiB |
+| `OLLAMA_GPU_OVERHEAD` | `2147483648` (2 GiB) | Reserve for framebuffers, browsers, ComfyUI. **Bytes** — a `2G` suffix is rejected, and an unparsable value refuses to start |
+| `OLLAMA_MAX_LOADED_MODELS` | `1` | Two 7.5 GiB models cannot coexist with the desktop |
+| `OLLAMA_NUM_PARALLEL` | `1` | Stops concurrency multiplying the KV cache |
+| `OLLAMA_KEEP_ALIVE` | `5m` | States the eviction timing explicitly |
+| `OLLAMA_LOG_LEVEL` | `info` | `warn` hid load/eviction, the exact window that matters |
+
+Install or change them (drop-ins are linked, not copied, so the repo stays the
+single source):
+
+```bash
+sudo ln -sf /srv/dev1/systemd/ollama-dev1.service.d/10-logging.conf \
+            /etc/systemd/system/ollama-dev1.service.d/10-logging.conf
+sudo ln -sf /srv/dev1/systemd/ollama-dev1.service.d/20-memory.conf \
+            /etc/systemd/system/ollama-dev1.service.d/20-memory.conf
+sudo ln -sf /srv/dev1/systemd/ollama-dev1.service.d/override.conf \
+            /etc/systemd/system/ollama-dev1.service.d/override.conf
+sudo systemctl daemon-reload
+sudo systemctl restart ollama-dev1
+```
+
+Verify the values took effect and that a load leaves headroom:
+
+```bash
+systemctl show ollama-dev1 -p Environment | tr ' ' '\n' | grep OLLAMA_
+journalctl -u ollama-dev1 --since "-5 min" | grep -E "gpu memory|KV buffer|model buffer"
+```
+
+Read `available` in the `gpu memory` line, not the `unaccounted` field:
+
+```
+gpu memory available="11.8 GiB" free="14.3 GiB" minimum="457.0 MiB" overhead="2.0 GiB"
+```
+
+`available` is *free minus the configured overhead* — what Ollama is willing to
+claim — and it must exceed model + KV + compute. Measured 2026-11-28 with
+`Ministral-3-14B-Instruct` (8.46 GiB on disk):
+
+| | buffers requested | `available` | `nvidia-smi` with model resident |
+|---|---|---|---|
+| 8192 ctx, overhead 0 (the crash era) | 9031 MiB | 13.6 GiB | desktop left ~2 GiB |
+| 16384 ctx, overhead 2 GiB (now) | 10187 MiB | 11.8 GiB | 12,327 of 16,311 MiB → **~4.0 GiB free** |
+
+Ignore the negative `unaccounted` value in `common_memory_breakdown_print`
+(`-7554` before, `-8942` after). It is negative in a healthy load too — it is an
+artefact of how the breakdown subtracts from total, **not** a fit test. Judge
+fitness on `available` versus the buffer sum, and confirm against `nvidia-smi`.
+
+### Rollback
+
+```bash
+sudo rm /etc/systemd/system/ollama-dev1.service.d/20-memory.conf
+sudo systemctl daemon-reload && sudo systemctl restart ollama-dev1
+```
+
+That restores no VRAM reserve and no context ceiling, i.e. it re-arms the crash.
+Prefer lowering `OLLAMA_CONTEXT_LENGTH` to `8192` over removing the file.
+
+### Related
+
+- `tt-gpu-vram-sampler.service` records `memory.used` every 5 s to journald
+  under the syslog identifier `tt-gpu-vram`, so the next event has a curve.
+  Read it with `journalctl -t tt-gpu-vram`.
+- The durable isolation fix is to drive the displays from the `amdgpu` iGPU and
+  leave the 5060 Ti to CUDA. That is a cabling change, not a config one.
+- Wayland → Xorg (`WaylandEnable=false` in `/etc/gdm3/custom.conf`) changes the
+  failure mode but is a diagnostic, not a fix.
 

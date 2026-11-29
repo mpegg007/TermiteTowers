@@ -2,11 +2,12 @@
 <!-- %ccm_git_repo: TermiteTowers % -->
 <!-- %ccm_git_branch: dev1 % -->
 <!-- %ccm_git_path: wiki/runbook-prometheus.md % -->
-<!-- %ccm_git_object_id: wiki/runbook-prometheus.md@224 % -->
-<!-- %ccm_git_commit_date: 2026-11-15 15:42:53 -0500 % -->
+<!-- %ccm_git_object_id: wiki/runbook-prometheus.md@237 % -->
+<!-- %ccm_git_commit_date: 2026-11-29 12:31:45 -0500 % -->
 <!-- %ccm_git_commit_author: mpegg % -->
-<!-- %ccm_git_commit_message: sunday commits % -->
+<!-- %ccm_git_commit_message: nov doc update % -->
 <!-- TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_end:  % -->
+<!-- %git_commit_history: 2026-11-15 mpegg sunday commits -->
 <!-- %git_commit_history: 2026-11-13 mpegg changes 261113 -->
 # Runbook: Prometheus & node-exporter (dev1)
 
@@ -263,6 +264,71 @@ sudo systemctl enable --now tt-prometheus-alerts.timer tt-prometheus-metrics.tim
 systemctl list-timers 'tt-prometheus-*'
 ```
 
+## Health ingest freshness
+
+Answers a different question from backup freshness: *is `tthealth_dev1` still being
+fed?* A fresh dump of a dead database reads as perfectly healthy on every
+mtime-based metric, which is what
+[`plans/health-ingest-freshness.md`](../plans/health-ingest-freshness.md) was
+written for after a two-day gap went unnoticed on 2026-11-14.
+
+[`scripts/emit-health-metrics.sh`](../scripts/emit-health-metrics.sh) runs as a
+**user** unit every 5 minutes, and publishes:
+
+| Series | Meaning |
+|---|---|
+| `tt_health_last_observed_timestamp_seconds{source,kind}` | newest reading the source produced |
+| `tt_health_last_ingested_timestamp_seconds{source,kind}` | newest row written to the database |
+| `tt_health_readings_total{source}` | row count, monotonic, for `increase()` |
+| `tt_health_source_continuous{source}` | `1` = expected live and alertable |
+| `tt_health_source_budget_seconds{source}` | declared max acceptable age |
+| `tt_unit_active{unit,scope}` / `tt_unit_failed{unit,scope}` / `tt_units_failed_total{scope}` | unit state, from the host |
+| `tt_jotta_root_files{root}` / `tt_jotta_root_uploading_files{root}` | what Jottacloud holds, and what it still owes |
+| `tt_health_emit_error{stage}` / `tt_health_emit_timestamp_seconds` | emitter health |
+
+```bash
+systemctl --user status tt-prometheus-metrics-health.timer
+systemctl --user start tt-prometheus-metrics-health.service
+cat /mnt/ai_storage/prometheus/textfile/tt_health.prom
+```
+
+**Changing a threshold.** The per-source policy is the `POLICY` array inside the
+emitter (`slug:budget_seconds:continuous`). Change it there, rerun the service,
+and `HealthIngestStale` follows within one evaluation because the rule compares
+against `tt_health_source_budget_seconds` rather than a literal:
+
+```bash
+# libre: a 30 minute budget, expected to be live
+POLICY=( "libre:1800:1" )
+```
+
+`HealthIngestStalled` is the only literal (10800 s / 3 h) because "this is no
+longer a gap, this is an outage" is a judgement, not a per-source policy.
+
+**Prove the rules still fire** without touching the live config:
+
+```bash
+docker run --rm \
+  -v "$PWD/infra/docker/prometheus:/cfg:ro" \
+  -v "$PWD/tests/monitoring:/tests:ro" \
+  --entrypoint promtool prom/prometheus:latest \
+  test rules /tests/health_rules_test.yml
+```
+
+That is the same invocation CI uses, so a threshold change that breaks the rule
+fails the build rather than the page.
+
+**Why unit state comes from the host, not node-exporter.** `--collector.systemd`
+is enabled and the dbus socket is mounted, but AppArmor denies the dbus `Hello`
+message from inside the container, so `node_systemd_unit_state` has never
+existed here. Until 2026-11-18 the `SystemdUnitFailed` rule read that family and
+therefore could never fire, while the dashboard showed a green `0` from
+`or vector(0)`. Both now read `tt_unit_failed`, which the host can produce
+without privilege — including **user** units like `jottad.service`.
+
+Fixing the collector properly would need an AppArmor policy change for the
+node-exporter container; the textfile emitter avoids that fight and covers more.
+
 ## Notifications at a glance
 
 | Alert | Means | First check |
@@ -273,7 +339,15 @@ systemctl list-timers 'tt-prometheus-*'
 | `MemoryPressure` | under 10% available 15m | leaking container; check OOM alerts |
 | `ContainerRestartingLoop` | >3 restarts in 1h | `docker logs --tail 100 <name>`, `docker inspect` exit code |
 | `ContainerOOMKilled` | kernel killed a process for memory | raise limit deliberately or fix the leak |
-| `SystemdUnitFailed` | a unit is failed | `systemctl status <unit>`; if tt-backup, backups are not running |
+| `SystemdUnitFailed` | a unit is failed (system **or** user scope) | `systemctl status <unit>`; `tt-prometheus-alerts.service` failed means mail delivery itself is dead |
+| `HealthIngestStale` | no CGM reading for longer than its 30 min budget | `systemctl status jah-librelink.service`; then compare observed vs ingested age |
+| `HealthIngestStalled` | no CGM reading for over 3 h | as above, then the sensor and the LibreView session |
+| `HealthIngesterUnitDown` | `jah-librelink.service` is not active | `journalctl -u jah-librelink.service -n 50` |
+| `JottaDaemonDown` | `jottad.service` (user unit) is not running | `systemctl --user status jottad.service` |
+| `HealthUploadLagging` | a tthealth dump was written but is still owed to Jottacloud | `jotta-cli status`, `jotta-cli list uploads` |
+| `HealthMetricsMissing` | health emitter gone; every ingest alert is blind | `systemctl --user status tt-prometheus-metrics-health.timer` |
+| `HealthEmitterStale` | emitter has not run for 20 min; its numbers are frozen | as above, then read `tt_health.prom` by hand |
+| `HealthMetricStageFailed` | one emitter stage (psql, jotta, systemd) is failing | `scripts/emit-health-metrics.sh` and read stderr |
 | `BackupStale` | no new backup file in 26h | `systemctl status tt-backup-<job>.timer` |
 | `BackupMetricsMissing` | emitter gone; backup alerts are blind | `tt-prometheus-metrics.timer` |
 | `TargetDown` | Prometheus cannot scrape | node down ⇒ all disk alerts blind |
