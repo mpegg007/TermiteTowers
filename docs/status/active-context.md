@@ -1,4 +1,4 @@
-<!-- %ccm_compact: path=docs/status/active-context.md branch=dev1 committed=2026-11-29T12:31:45-05:00 sha=0665574 -->
+<!-- %ccm_compact: path=docs/status/active-context.md branch=dev1 committed=2026-12-03T19:55:29-05:00 sha=6af7ed9 -->
 # Active Context
 
 What the project is doing right now. Freshness is deliberately **not** hand-written —
@@ -282,11 +282,14 @@ Tracked deletions: `memory-bank/cline-per-window-isolation.md`,
    `journalctl --list-boots` all agree the host has been up since **2026-11-23 16:50**, and
    Pi-hole blocking is off by explicit config (`FTLCONF_dns_blocking_active: 'false'` in
    [`infra/docker/pihole-dev1.yml`](../../infra/docker/pihole-dev1.yml)). The real event was the
-   GNOME **Wayland compositor being SIGKILLed at 2026-11-28 08:09:00**, with a burst of
+   GNOME **Wayland compositor being SIGKILLed at 2026-11-28 08:09:02**, with a burst of
    `NVRM: VM: invalid mmap` beside it — indistinguishable in signature from **2026-11-14
-   18:10:35**, which is the "6pm" the owner was actually remembering. Both were preceded by large
-   Ollama CUDA allocations on the card that drives all four displays (`card1`, RTX 5060 Ti, all
-   connectors `connected`; the amdgpu iGPU has none). **Mitigated, not proven fixed**:
+   18:10:35**, which is the "6pm" the owner was actually remembering. The cause recorded here at
+   the time — "preceded by large Ollama CUDA allocations" — **is refuted and superseded by item
+   13**: the 2026-12-01 recurrence happened with the card idle and the allocation being
+   *released*, not grown. What does still hold is that the compositor lives on the card that
+   drives all four displays (`card1`, RTX 5060 Ti, all connectors `connected`; the amdgpu iGPU
+   has none). **Mitigated, not proven fixed**:
    `OLLAMA_CONTEXT_LENGTH` 64000 → 16384, `OLLAMA_GPU_OVERHEAD` 2 GiB, one loaded model and one
    parallel request — and all of it moved into
    [`infra/systemd/ollama-dev1.service.d/`](../../infra/systemd/ollama-dev1.service.d/) because
@@ -347,6 +350,79 @@ Tracked deletions: `memory-bank/cline-per-window-isolation.md`,
      timer, and phone permission for the alarm channel. **Not built:** an external dead-man, so HA
      dying is still silent. First scheduled weekly test is **2026-12-06** — today's 10:00 predates
      its creation.
+   - **2026-12-02 — quiet hours, pixel-8 dropped, and a door-use witness.** All Echo speech in
+     `script.front_door_alarm` is gated to **06:00–22:00**; push is unchanged. `notify.pixel_8`
+     removed from the ladder and the weekly test. New `automation.front_door_use_correlate` pairs
+     `sensor.front_door_last_activity` (Ring) with `binary_sensor.mwave_entry_presence` inside
+     `input_number.front_door_pair_window` (300 s): the earlier of the two gives the direction
+     (Ring first = inbound, mmWave first = outbound), the pair announces `Front door in.` /
+     `Front door out.` inside the same 06:00–22:00 window, and a pair whose lock write is older
+     than `input_number.front_door_link_stale` (180 s) raises one quiet push (daytime) and the
+     persistent notification `front_door_link_down`. Reason: **a successful reload rewrites
+     `last_updated`**, so every age-based check reads green on a dead subscription — a door use is
+     the only moment where silence is evidence. Procedure:
+     [`../runbooks/front-door-lock-assurance.md`](../runbooks/front-door-lock-assurance.md) §7.
+13. **Third compositor death, and the recorded cause did not survive the sampler. 2026-12-01.**
+   Monitors went black and the session ended at **16:12:36**; the host never rebooted —
+   `uptime -s`, `journalctl --list-boots` and the single `system boot` record in wtmp all still
+   point at 2026-11-23 16:50, and Pi-hole never dropped. `org.gnome.Shell@wayland.service` exited
+   `code=killed, status=9/KILL`, every client lost its display in the same second, and
+   `OnFailure=gnome-session-shutdown.target` took the session down. systemd logged no preceding
+   `Stopping`/`Killing` for the unit: it is the coroner here, not the killer. Third instance of
+   the same fingerprint: **2026-11-14 18:10:35**, **2026-11-28 08:09:02**, **2026-12-01 16:12:36**.
+   - **Item 11's cause is refuted.** In the four minutes before the kill VRAM was flat at
+     11,318 of 16,311 MiB with the GPU at **0 %** and **35 °C**; the only movement was a
+     *release* to 1,241 MiB two seconds earlier. The peak-side settings were in force and held,
+     and the crash happened anyway, so "large CUDA allocation" is not the mechanism.
+   - **The timing is not coincidence.** All three kills land **5 min 02 s** after the last
+     inference completed — `all slots are idle` 18:05:33 → 18:10:35, 08:03:58 → 08:09:02,
+     16:07:34 → 16:12:36 — which is the `OLLAMA_KEEP_ALIVE=5m` eviction. All three also carry an
+     `NVRM: VM: invalid mmap` burst, and no other minute in any retained boot contains one.
+   - **The eviction is not sufficient.** The same model was unloaded again on request at
+     18:32:44 with no NVRM burst and no kill, and this boot holds **83 model loads against 2
+     crashes**. What separates the fatal evictions from the benign one is **unknown**.
+   - **Ruled out with evidence:** any OOM (zero `systemd-oomd` entries and zero OOM-killer
+     records in the boot — the shell unit is `OOMPolicy=stop`, so a cgroup OOM would have
+     stopped rather than killed), any GPU fault record (no Xid in any boot), systemd as the
+     actor, and this repo's automation (nothing under `scripts/`, `infra/`, `setup/` or
+     `git-automation/` kills processes or sessions).
+   - **Open: the SIGKILL sender.** Kernel audit cannot answer it on this host — no `auditd` and
+     no `auditctl` are installed and `/proc/sys/kernel/audit_enabled` does not exist — so
+     attribution needs an in-kernel trace. **Nothing has been installed or enabled for this.**
+     The tracer and the extended sampler are written and deliberately held **uncommitted** as a
+     pending option ([`tt-sigkill-trace.bt`](../../scripts/tt-sigkill-trace.bt),
+     [`tt-gpu-vram-sampler.sh`](../../scripts/tt-gpu-vram-sampler.sh)); `bpftrace` 0.20.2 was
+     already present before this work.
+   - **Ollama is 0.32.13** (installed 2026-08-14), eight releases behind **0.40.19**.
+     Deliberately not upgraded: no release note across that range names this fault, and 0.40
+     migrates the stored models, so dropping back below 0.40 would need a re-pull.
+   - **Next idea, 2026-12-01: drop to two monitors.** The owner does not want a four-monitor desk
+     anyway (one panel is dedicated to Bosman, one is shared with a work laptop, and the remaining
+     two are not conducive to desktop work), and reports that the daytime two-monitor configuration
+     has never produced this event. Measured scanout today is **17.4 Mpix over four `enabled`
+     outputs**: `DP-1` 3440x1440, `DP-2` 3840x2160, `DP-3` 1920x1080, `HDMI-A-1` 1920x1080. Two
+     variants, deliberately distinguished:
+     - **two outputs on `card1`** — cuts scanout and output count while leaving the compositor on
+       the card that takes the hits: a correlation test, not a fix;
+     - **both monitors on `card0`, the iGPU** — the only arrangement that *fully* decouples the
+       compositor from `card1`, and therefore the only one robust to an unattributed SIGKILL. The
+       cost is real and should be stated before it is relied on: 2 CU RDNA2 driving up to ~13 Mpix,
+       sharing DDR5 bandwidth that Ollama also consumes during model load.
+   - **Hardware note, measured 2026-12-01.** The Ryzen 5 9600X **does** have an iGPU and it binds:
+     `card0` is `0d:00.0` `1002:13c0` (Raphael, 2 CU RDNA2) on `amdgpu`, exposing `DP-4` and
+     `HDMI-A-2`, **both `disconnected`**, with `amdgpu` at refs 0. All four working displays are on
+     `card1` (`nvidia`). So "two monitors on the iGPU" is exactly two outputs — **the preferred desk
+     and the decoupling fix coincide**. Moving all four is not possible: the iGPU has two connectors
+     and Mutter does not drive outputs across two GPUs.
+   - **Lead, unverified: the Thunderbird AI mail loop.** The owner reports a Thunderbird "AI thing"
+     that continuously pulls new mail and triggers scans, and that the failure has not occurred in
+     the daytime two-monitor configuration. This fits the timing evidence without contradicting it —
+     a mail-driven scan is a recurring inference, and every event lands 5 min 02 s after an inference
+     goes idle, so the eviction follows whatever was driving the model. Untested. The observation
+     that would settle it: whether each event is preceded by a mail-triggered request in
+     `journalctl -u ollama-dev1`.
+   - **Paused 2026-12-01.** Nothing applied. Next session starts from the two-monitor trial; the
+     attribution tracer and extended sampler stay uncommitted until someone approves deploying them.
 
 ### Verified host state, 2026-11-13
 
@@ -489,9 +565,36 @@ The repo cannot tell you any of this; it was measured.
     whether the voice should be chosen per book, and whether a second voice is needed for
     dialogue. Do not re-open the engine question — Kokoro is good enough to ship, Voxtral does
     not fit this host.
+11. **House history archive is live — extend it, and visualise it.** `ttdb_dev1` schema `home`
+    is capturing Home Assistant binary-sensor history. `scripts/archive-home-history.sh` runs
+    from `tt-home-archive.timer` every six hours **as this account, no sudo** (same pattern as
+    the Thunderbird mail archive; linger is already on). 2,348 transitions were recovered from
+    2026-11-23 onward. Follow-ups, in the order they matter:
+    - **Grafana: add panels for this in a future session.** Nothing is visualised yet. The data
+      is `home.state_event` (raw transitions), `home.statistic` (gauges — created but **empty**)
+      and later `home.night_event` (derived wakes — **not built**). The panel worth having is
+      nightly wake count plotted against bedroom temperature and humidity, because that
+      correlation is the entire reason the archive exists.
+    - **Extend to the other mmWave and PIR devices.** Not done on purpose. The mechanism is a
+      row in `home.sensor_allowlist` with `kind='binary'`; no name-pattern match was used,
+      because each mmWave device also exposes calibration/unit/indicator entities that must not
+      be archived as measurements. Which rooms to add, and whether granularity should differ by
+      location or time of day, is undecided — the allowlist is per-entity, so it can carry that
+      later without a schema change.
+    - **Gauge backfill and night derivation are still unbuilt**, so the correlation cannot run
+      yet. Design and verified numbers are in
+      [`plans/ha-home-history-archive.md`](../../plans/ha-home-history-archive.md).
+    - **The read-only role for `jah` needs a superuser.** `mpegg-adm` has `CREATEROLE=false`, so
+      `home_ro` (the grant block at the foot of `infra/sql/home/schema.sql`) cannot be created
+      here.
 
 ## Learnings worth keeping
 
+- **Home Assistant's history API does not default its `end_time` to now.** `/api/history/period/<start>`
+  returns about **one day** from `<start>` when `end_time` is omitted. It fails silently: a
+  12-day request came back with 2 rows where 89 were available, and it is easy to misread as
+  recorder retention because a start older than the buffer returns *nothing*. Pass `end_time`
+  explicitly, always. Found on the first live run of the house archiver, 2026-12-04.
 - **"Backup done" needs four proofs**: job installed, dump produced, schema asserted,
   offsite copy confirmed. The 2026-11-13 failures show why all four matter — `pg_dump` exited
   5 before the grant, and `ttphoto` refused to publish a dump with no `public` schema.
@@ -540,6 +643,7 @@ The repo cannot tell you any of this; it was measured.
   in `/mnt/ai_storage/pihole/dnsmasq.d/02-custom-forwarding.conf`, and `bogusPriv` overrides
   explicit `server=` entries for private reverse zones, so LAN PTR lookups return NXDOMAIN
   authoritatively. Verify a setting through the running process, never by reading the file.
+  (That file is now inert as well — see the next entry.)
 - **2026-11-27 follow-up — that file then went inert too.** Pi-hole 6.9 rewrote `pihole.toml` on
   2026-11-23 with `misc.etc_dnsmasq_d = false`, so FTL stopped reading `/etc/dnsmasq.d/*.conf`
   entirely: the forwarding file was intact and bind-mounted but never parsed, and every `.omp`
@@ -547,6 +651,11 @@ The repo cannot tell you any of this; it was measured.
   (FTL generates them into `/etc/pihole/dnsmasq.conf`), which survives recreates because
   `/etc/pihole` is bind-mounted. Check `misc.etc_dnsmasq_d`, `misc.dnsmasq_lines` and
   `dns.revServers` — not the file. Forward **and** reverse `.omp` zones verified working.
+  As of 2026-12-01 there are **10** `server=` entries, not 12: the `4.168.192` reverse
+  domain and its two lines were dropped on 2026-11-27. The two keys are also inert as
+  *documentation* — `pihole.toml` is not in git, and `FTLCONF_*` env vars overlay it
+  without being written back (`dns.blocking.active` is `true` on disk, `false` in the
+  process). See [`wiki/domains.md`](../../wiki/domains.md).
 - **`cap_drop: ALL` means root is not root inside the container.** `docker exec` inherits the
   image `USER` (20211 for NetAlertX), and even `-u 0` cannot write a 20211-owned file because
   `CAP_DAC_OVERRIDE` is dropped — the failure is `Permission denied` on a temp file. Use

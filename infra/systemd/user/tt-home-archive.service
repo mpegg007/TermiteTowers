@@ -1,0 +1,56 @@
+# TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_start:  %
+#  %ccm_git_repo: TermiteTowers %
+#  %ccm_git_branch: dev1 %
+#  %ccm_git_object_id: infra/systemd/user/tt-home-archive.service@238 %
+#  %ccm_git_author: mpegg %
+#  %ccm_git_author_email: mpegg@hotmail.com %
+#  %ccm_git_blob_sha: ea06fbcbf84f79443fc12d901e6db20da7393b4d %
+#  %ccm_git_commit_id: 6af7ed96aa21adb52861823be6d65ccf50118bb8 %
+#  %ccm_git_commit_count: 238 %
+#  %ccm_git_commit_date: 2026-12-03 19:55:29 -0500 %
+#  %ccm_git_commit_author: mpegg %
+#  %ccm_git_commit_email: mpegg@hotmail.com %
+#  %ccm_git_commit_message: feat(home): archive Home Assistant binary sensor history into ttdb_dev1 %
+#  %ccm_git_modify_date: 2026-12-03 19:55:30 %
+#  %ccm_git_file_last_modified: 2026-12-03 19:49:24 %
+#  %ccm_git_file_name: tt-home-archive.service %
+#  %ccm_git_path: infra/systemd/user/tt-home-archive.service %
+#  %ccm_git_language_mode: service %
+#  %ccm_git_file_type: text/plain %
+#  %ccm_git_file_encoding: us-ascii %
+#  %ccm_git_file_eol: LF %
+#  %ccm_git_exec: no %
+#  %ccm_git_size: 1994 %
+#  TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_end:  %  
+[Unit]
+Description=Archive Home Assistant binary sensor history into ttdb_dev1 schema home
+Documentation=file:@REPO_DIR@/plans/ha-home-history-archive.md
+
+[Service]
+Type=oneshot
+# Runs as the invoking user - no sudo, no service account, no elevated grant.
+#
+# WHY THIS EXISTS
+#   Home Assistant keeps no long-term statistics for binary sensors, so their
+#   history lives only in the recorder's rolling buffer and is purged after
+#   roughly ten days. A day without this run is a day of wake history lost
+#   permanently - unlike ambient temperature and humidity, which can be
+#   backfilled from statistics at any time.
+#
+#   So this is the one part of the house archive that must not lapse.
+#
+# WHY RUNNING IT BY HAND IS ALWAYS SAFE
+#   It re-pulls a fixed window every run and upserts on (entity_id, changed_at).
+#   There is no cursor to fall out of sync, a missed run self-heals on the next
+#   one as long as it is missed by less than the buffer, and a restart cannot
+#   duplicate anything.
+#
+# NO PRIVILEGE IS INVOLVED
+#   psql connects over the local unix socket as this user. mpegg-adm created the
+#   home schema, so it already owns it and needs no grant. The Home Assistant
+#   token is read from the per-tier secrets file this user already owns. Nothing
+#   here requires root, which is why it is a user timer and not a system one.
+ExecStart=@REPO_DIR@/scripts/archive-home-history.sh
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=15min

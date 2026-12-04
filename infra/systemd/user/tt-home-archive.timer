@@ -1,0 +1,47 @@
+# TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_start:  %
+#  %ccm_git_repo: TermiteTowers %
+#  %ccm_git_branch: dev1 %
+#  %ccm_git_object_id: infra/systemd/user/tt-home-archive.timer@238 %
+#  %ccm_git_author: mpegg %
+#  %ccm_git_author_email: mpegg@hotmail.com %
+#  %ccm_git_blob_sha: 6d12f559d61ad13fcc29ecdae14a41be07ef7cac %
+#  %ccm_git_commit_id: 6af7ed96aa21adb52861823be6d65ccf50118bb8 %
+#  %ccm_git_commit_count: 238 %
+#  %ccm_git_commit_date: 2026-12-03 19:55:29 -0500 %
+#  %ccm_git_commit_author: mpegg %
+#  %ccm_git_commit_email: mpegg@hotmail.com %
+#  %ccm_git_commit_message: feat(home): archive Home Assistant binary sensor history into ttdb_dev1 %
+#  %ccm_git_modify_date: 2026-12-03 19:55:30 %
+#  %ccm_git_file_last_modified: 2026-12-03 19:49:24 %
+#  %ccm_git_file_name: tt-home-archive.timer %
+#  %ccm_git_path: infra/systemd/user/tt-home-archive.timer %
+#  %ccm_git_language_mode: timer %
+#  %ccm_git_file_type: text/plain %
+#  %ccm_git_file_encoding: us-ascii %
+#  %ccm_git_file_eol: LF %
+#  %ccm_git_exec: no %
+#  %ccm_git_size: 1349 %
+#  TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_end:  %  
+[Unit]
+Description=Six-hourly Home Assistant house history archive
+
+[Timer]
+# Every six hours rather than nightly.
+#
+# The recorder buffer is about ten days, so a nightly run would already give ten
+# chances to notice a failure. Running every six hours retries a transient Home
+# Assistant outage the same day rather than the next, and each run costs a few
+# thousand rows and well under a second of database time.
+#
+# 02/08/14/20 deliberately avoids the backup window: ttdb 03:57, ttphoto 04:12,
+# mail 04:36, all with their own randomised delay.
+#
+# Persistent=true covers a machine that was off. After a boot the timer fires
+# once to catch up, which is exactly what the buffer needs.
+OnCalendar=*-*-* 02,08,14,20:20:00
+RandomizedDelaySec=5m
+AccuracySec=1m
+Persistent=true
+
+[Install]
+WantedBy=timers.target
