@@ -1,32 +1,32 @@
 #!/bin/bash
-#  TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_start:  %
+# TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_start:  %
 #  %ccm_git_repo: TermiteTowers %
 #  %ccm_git_branch: dev1 %
-#  %ccm_git_object_id: scripts/tt-ext-bak/backup-to-external-v2.sh:147 %
+#  %ccm_git_object_id: scripts/tt-ext-bak/backup-to-external-v2.sh@239 %
 #  %ccm_git_author: mpegg %
 #  %ccm_git_author_email: mpegg@hotmail.com %
-#  %ccm_git_blob_sha: 56f8fba19f0b5d43602c0c1264a64d4143aebdaf %
-#  %ccm_git_commit_id: 875dba4d1edbc0fb2fe425346b22faa6070d5e41 %
-#  %ccm_git_commit_count: 147 %
-#  %ccm_git_commit_date: 2026-06-10 17:10:31 -0400 %
+#  %ccm_git_blob_sha: 3dbae7c97a061aaddcd32b9224dfb2213e06b7c7 %
+#  %ccm_git_commit_id: 6b07f2f5bcf6bc808bcc757886627c8f9ea3d958 %
+#  %ccm_git_commit_count: 239 %
+#  %ccm_git_commit_date: 2026-12-11 15:04:40 -0500 %
 #  %ccm_git_commit_author: mpegg %
 #  %ccm_git_commit_email: mpegg@hotmail.com %
-#  %ccm_git_commit_message: june bulk update %
-#  %ccm_git_modify_date: 2026-06-10 17:10:32 %
-#  %ccm_git_file_last_modified: 2026-06-10 17:10:32 %
+#  %ccm_git_commit_message: usb backup fix %
+#  %ccm_git_modify_date: 2026-12-11 15:04:41 %
+#  %ccm_git_file_last_modified: 2026-12-11 10:04:59 %
 #  %ccm_git_file_name: backup-to-external-v2.sh %
 #  %ccm_git_path: scripts/tt-ext-bak/backup-to-external-v2.sh %
 #  %ccm_git_language_mode: shellscript %
 #  %ccm_git_file_type: text/x-shellscript %
 #  %ccm_git_file_encoding: utf-8 %
-#  %ccm_git_file_eol: CRLF %
-#  %ccm_git_exec: no %
-#  %ccm_git_size: 8337 %
+#  %ccm_git_file_eol: LF %
+#  %ccm_git_exec: yes %
+#  %ccm_git_size: 9548 %
 #  TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_end:  %  
-# %git_commit_history: 2026-03-22 mpegg  march updates  % 
-# %git_commit_history: unknown  unknown  unknown  % 
-# %git_commit_history: 2026-02-07 mpegg  comment cleanup  % 
-# %git_commit_history: 2026-02-07 mpegg  feb2026  % 
+# %git_commit_history: 2026-03-22 mpegg  march updates  %
+# %git_commit_history: unknown  unknown  unknown  %
+# %git_commit_history: 2026-02-07 mpegg  comment cleanup  %
+# %git_commit_history: 2026-02-07 mpegg  feb2026  %
 # TermiteTowers v2 External & Root Disk Backup Script
 # Performs incremental snapshot backups of /mnt/ai_storage and / (monolith_root) to external USB disk
 # Excludes system/runtime folders for root backup using an exclude file
@@ -36,7 +36,7 @@ set -euo pipefail
 # Configuration
 AI_STORAGE_SOURCE="/mnt/ai_storage"
 MONOLITH_ROOT_SOURCE="/"
-BACKUP_LABEL="OMP-UD4TB42"  # Drive label to look for
+BACKUP_LABEL="OMP-UD4TB43"  # Drive label to look for
 BACKUP_MOUNT="/mnt/${BACKUP_LABEL}"
 BACKUP_DEST="${BACKUP_MOUNT}/backups"
 MAX_SNAPSHOTS=8
@@ -76,7 +76,7 @@ error_exit() {
 
 # Detect backup drive by label
 log_summary "INFO - Looking for backup drive with label: $BACKUP_LABEL"
-BACKUP_DEVICE=$(blkid -l -t LABEL="$BACKUP_LABEL" -o device)
+BACKUP_DEVICE=$(blkid -l -t LABEL="$BACKUP_LABEL" -o device || true)
 if [ -z "$BACKUP_DEVICE" ]; then
     echo "[$(date '+%Y-%m-%d %H:%M:%S')] ERROR: Backup drive with label '$BACKUP_LABEL' not found" | tee -a "$LOG_SUMMARY"
     exit 1
