@@ -2,11 +2,12 @@
 <!-- %ccm_git_repo: TermiteTowers % -->
 <!-- %ccm_git_branch: dev1 % -->
 <!-- %ccm_git_path: wiki/script-standards.md % -->
-<!-- %ccm_git_object_id: wiki/script-standards.md@237 % -->
-<!-- %ccm_git_commit_date: 2026-11-29 12:31:45 -0500 % -->
+<!-- %ccm_git_object_id: wiki/script-standards.md@241 % -->
+<!-- %ccm_git_commit_date: 2026-12-14 17:58:44 -0500 % -->
 <!-- %ccm_git_commit_author: mpegg % -->
-<!-- %ccm_git_commit_message: nov doc update % -->
+<!-- %ccm_git_commit_message: backup: retire v1/v2 docs; add v3 systemd entry point % -->
 <!-- TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_end:  % -->
+<!-- %git_commit_history: 2026-11-29 mpegg nov doc update -->
 <!-- %git_commit_history: 2025-11-30 mpegg cleanup -->
 <!-- %git_commit_history: november changes % -->
 # Script Standards
@@ -237,7 +238,7 @@ echo "  systemctl status service-name"
 
 ### Good Script Structure
 See these reference implementations:
-- `scripts/backup-to-external.sh` - Comprehensive logging for backup operations
+- `scripts/tt-ext-bak/backup-to-external-v3.sh` - Comprehensive logging for backup operations
 - `scripts/deploy-grafana.sh` - Multi-step deployment with validation and a verify-only mode
 - `scripts/nginx-enable-site.sh` - Simple script with clear error messages
 

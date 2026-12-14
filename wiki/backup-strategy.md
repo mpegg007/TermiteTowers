@@ -2,17 +2,26 @@
 <!-- %ccm_git_repo: TermiteTowers % -->
 <!-- %ccm_git_branch: dev1 % -->
 <!-- %ccm_git_path: wiki/backup-strategy.md % -->
-<!-- %ccm_git_object_id: wiki/backup-strategy.md@237 % -->
-<!-- %ccm_git_commit_date: 2026-11-29 12:31:45 -0500 % -->
+<!-- %ccm_git_object_id: wiki/backup-strategy.md@241 % -->
+<!-- %ccm_git_commit_date: 2026-12-14 17:58:44 -0500 % -->
 <!-- %ccm_git_commit_author: mpegg % -->
-<!-- %ccm_git_commit_message: nov doc update % -->
+<!-- %ccm_git_commit_message: backup: retire v1/v2 docs; add v3 systemd entry point % -->
 <!-- TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_end:  % -->
+<!-- %git_commit_history: 2026-11-29 mpegg nov doc update -->
 <!-- %git_commit_history: 2025-11-30 mpegg cleanup -->
 <!-- %git_commit_history: november changes % -->
 # External Disk Backup Strategy
 
 ## Overview
 This document outlines the backup strategy for the TermiteTowers infrastructure using external USB disks to backup the NVMe storage pools.
+
+> **Status (2026-12-14):** The backup script is
+> [`scripts/tt-ext-bak/backup-to-external-v3.sh`](../scripts/tt-ext-bak/backup-to-external-v3.sh:1).
+> v1 and v2 were removed and the `/usr/local/bin/backup-to-external.sh` symlink is gone.
+> Sections below that mention `/usr/local/bin/backup-to-external.sh`, `backup-to-external-v2.sh`
+> or the `external-backup.*` systemd units are historical. See
+> [backup-to-external-v3.sh](#backup-to-external-v3sh-drive-selection-and-the-space-dry-run)
+> at the end of the page for current commands, systemd units and exit codes.
 
 ## "Is my backup current?" is three questions, not one
 
@@ -38,8 +47,8 @@ were fresh, encrypted, uploaded, and contained nothing new.
 
 ## Current Storage Layout
 - **Primary Storage:** NVMe disks (ai_storage, ...)
-- **Backup Target:** 8TB USB disk (OMP-UD8TB61)
-- **Backup Method:** Incremental snapshots using rsync
+- **Backup Target:** external USB disk(s), label `OMP-UD<n>TB<n>` (currently `OMP-UD4TB43`)
+- **Backup Method:** Incremental snapshots using rsync (v3 script)
 
 ## Backup Strategy
 
@@ -80,13 +89,16 @@ This provides 4 weeks of point-in-time recovery across all disks.
 ## Automated Backup Implementation
 
 ### Backup Script Location
-`/usr/local/bin/backup-to-external.sh`
+`scripts/tt-ext-bak/backup-to-external-v3.sh` (units reference it as
+`/srv/dev1/scripts/tt-ext-bak/backup-to-external-v3.sh`). The old
+`/usr/local/bin/backup-to-external.sh` symlink and the v1/v2 scripts were removed on
+2026-12-14.
 
 ### Backup Schedule
 - **Frequency:** Weekly
 - **Day:** Sunday at 2:00 AM
 - **Duration:** ~4-6 hours (initial full backup), ~1-2 hours (incremental)
-- **Method:** systemd timer or cron job
+- **Method:** systemd timer `tt-backup-external.timer` (no cron job)
 
 ### Backup Scope
 **Include:**
@@ -105,246 +117,114 @@ This provides 4 weeks of point-in-time recovery across all disks.
 - Docker image layers (rebuild from compose files)
 
 ### Disk Naming Convention
-- `OMP-UD8TB61` - Disk A (current)
-- `OMP-UD8TB62` - Disk B (to be acquired)
-- `OMP-UD8TB63` - Disk C (to be acquired)
-- `OMP-UD8TB64` - Disk D (optional, recommended)
-
-Label format: `OMP-UD[Size]TB[Sequence Number]`
+Label format: `OMP-UD[Size]TB[Sequence Number]` (validated by
+`BACKUP_LABEL_REGEX=^OMP-UD[0-9]+TB[0-9]+$`).
+- `OMP-UD4TB43` - attached ext4 drive (current)
+- `OMP-UD8TB61`..`OMP-UD8TB64` - historical 8TB rotation plan
 
 ## Backup Script
 
-### Installation
-```bash
-sudo mkdir -p /usr/local/bin
-sudo mkdir -p /var/log/backups
-sudo touch /var/log/backups/external-backup.log
-```
-
-### Script: `/usr/local/bin/backup-to-external.sh`
-```bash
-#!/bin/bash
-# External Disk Backup Script
-# Performs incremental snapshot backups to external USB disk
-
-set -euo pipefail
-
-# Configuration
-BACKUP_SOURCE="/mnt/ai_storage"
-BACKUP_MOUNT="/mnt/OMP-UD8TB61"
-BACKUP_DEST="${BACKUP_MOUNT}/backups"
-LOG_FILE="/var/log/backups/external-backup.log"
-MAX_SNAPSHOTS=4
-SNAPSHOT_DATE=$(date +%Y-%m-%d_%H-%M-%S)
-SNAPSHOT_DIR="${BACKUP_DEST}/snapshot-${SNAPSHOT_DATE}"
-LATEST_LINK="${BACKUP_DEST}/latest"
-
-# Exclude patterns
-EXCLUDE_FILE="/usr/local/etc/backup-exclude.txt"
-
-# Logging function
-log() {
-    echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" | tee -a "$LOG_FILE"
-}
-
-# Error handler
-error_exit() {
-    log "ERROR: $1"
-    exit 1
-}
-
-# Check if external disk is mounted
-if ! mountpoint -q "$BACKUP_MOUNT"; then
-    error_exit "External disk not mounted at $BACKUP_MOUNT"
-fi
-
-# Check available space
-AVAILABLE_SPACE=$(df -BG "$BACKUP_MOUNT" | awk 'NR==2 {print $4}' | sed 's/G//')
-if [ "$AVAILABLE_SPACE" -lt 500 ]; then
-    error_exit "Insufficient space on external disk (${AVAILABLE_SPACE}GB available)"
-fi
-
-log "=== Starting backup to external disk ==="
-log "Source: $BACKUP_SOURCE"
-log "Destination: $SNAPSHOT_DIR"
-
-# Create snapshot directory
-mkdir -p "$SNAPSHOT_DIR"
-
-# Perform incremental backup using rsync with hardlinks
-log "Running rsync (this may take several hours)..."
-rsync -aAXHv \
-    --delete \
-    --delete-excluded \
-    --exclude-from="$EXCLUDE_FILE" \
-    --link-dest="$LATEST_LINK" \
-    "$BACKUP_SOURCE/" \
-    "$SNAPSHOT_DIR/" 2>&1 | tee -a "$LOG_FILE"
-
-# Update latest symlink
-rm -f "$LATEST_LINK"
-ln -s "$SNAPSHOT_DIR" "$LATEST_LINK"
-
-log "Backup completed successfully"
-
-# Cleanup old snapshots (keep only MAX_SNAPSHOTS)
-log "Cleaning up old snapshots (keeping $MAX_SNAPSHOTS most recent)..."
-cd "$BACKUP_DEST"
-ls -dt snapshot-* | tail -n +$((MAX_SNAPSHOTS + 1)) | while read -r old_snapshot; do
-    log "Removing old snapshot: $old_snapshot"
-    rm -rf "$old_snapshot"
-done
-
-# Generate backup report
-SNAPSHOT_SIZE=$(du -sh "$SNAPSHOT_DIR" | cut -f1)
-TOTAL_SNAPSHOTS=$(ls -d "$BACKUP_DEST"/snapshot-* 2>/dev/null | wc -l)
-
-log "=== Backup Summary ==="
-log "Snapshot size: $SNAPSHOT_SIZE"
-log "Total snapshots: $TOTAL_SNAPSHOTS"
-log "Disk usage: $(df -h "$BACKUP_MOUNT" | awk 'NR==2 {print $3 " used of " $2 " (" $5 " full)"}')"
-log "=== Backup complete ==="
-
-# Optional: Send notification (if notification system configured)
-# notify-send "Backup Complete" "External disk backup completed successfully"
-```
-
-### Exclude File: `/usr/local/etc/backup-exclude.txt`
-```
-# Temporary files
-*.tmp
-*.temp
-*.cache
-.cache/
-
-# Plex transcoding
-plex/transcodes/
-plex/*/Cache/
-
-# Application caches
-*/cache/
-*/Cache/
-*/tmp/
-
-# Log files (keep recent only)
-*.log.[0-9]*
-*.log.gz
-*.log.bz2
-
-# Docker build cache
-docker/buildx/
-
-# System runtime files
-/proc/
-/sys/
-/dev/
-/run/
-/tmp/
-
-# Large media files that can be re-obtained
-# (uncomment if needed)
-# *.iso
-# *.mkv
-# *.mp4
-```
-
-### Make Script Executable
-```bash
-sudo chmod +x /usr/local/bin/backup-to-external.sh
-sudo mkdir -p /usr/local/etc
-sudo nano /usr/local/etc/backup-exclude.txt
-# (paste exclude patterns above)
-```
+> **v1 and v2 retired - 2026-12-14.** The old scripts
+> (`scripts/tt-ext-bak/backup-to-external.sh` and `scripts/tt-ext-bak/backup-to-external-v2.sh`)
+> were deleted from the repo and the `/usr/local/bin/backup-to-external.sh` symlink was
+> removed. The legacy `external-backup.service` / `external-backup.timer` units described
+> in older revisions of this page were never installed on this host; do not create them.
+> The only script is
+> [`scripts/tt-ext-bak/backup-to-external-v3.sh`](../scripts/tt-ext-bak/backup-to-external-v3.sh:1);
+> see [the v3 section](#backup-to-external-v3sh-drive-selection-and-the-space-dry-run)
+> at the end of this page for current commands and exit codes.
 
 ## Automation Setup
 
-### Option 1: Systemd Timer (Recommended)
+The v3 systemd units live in the repo and are deployed by symlink per
+[`infra/systemd/README.md`](../infra/systemd/README.md):
 
-#### Service File: `/etc/systemd/system/external-backup.service`
-```ini
-[Unit]
-Description=External Disk Backup Service
-After=network.target
+| File | Purpose |
+|---|---|
+| [`infra/systemd/tt-backup-external.service`](../infra/systemd/tt-backup-external.service) | oneshot: runs `backup-to-external-v3.sh` as root |
+| [`infra/systemd/tt-backup-external.timer`](../infra/systemd/tt-backup-external.timer) | Sundays 02:00, `Persistent=true` |
 
-[Service]
-Type=oneshot
-ExecStart=/usr/local/bin/backup-to-external.sh
-User=root
-StandardOutput=journal
-StandardError=journal
-```
-
-#### Timer File: `/etc/systemd/system/external-backup.timer`
-```ini
-[Unit]
-Description=External Disk Backup Timer
-Requires=external-backup.service
-
-[Timer]
-OnCalendar=Sun *-*-* 02:00:00
-Persistent=true
-
-[Install]
-WantedBy=timers.target
-```
-
-#### Enable Timer
 ```bash
+# one-time install
+sudo ln -sf /srv/dev1/systemd/tt-backup-external.service /etc/systemd/system/
+sudo ln -sf /srv/dev1/systemd/tt-backup-external.timer   /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable external-backup.timer
-sudo systemctl start external-backup.timer
-sudo systemctl status external-backup.timer
+sudo systemctl enable --now tt-backup-external.timer
+
+# verify
+systemctl list-timers --all | grep tt-backup-external
+journalctl -u tt-backup-external.service -n 40
 ```
 
-### Option 2: Cron Job
-```bash
-sudo crontab -e
-# Add line:
-0 2 * * 0 /usr/local/bin/backup-to-external.sh
-```
+There is no cron entry for the external backup. With exactly one backup drive attached
+the script selects it automatically, so the timer runs unattended; with two or more
+attached it exits 3 and requires `--label`.
 
 ## Manual Backup Procedure
 
+v3 mounts and unmounts the drive itself; there is no manual `mount` step. Substitute the
+label returned by `--list` for `OMP-UD4TB43` below.
+
 ### Before Backup
-1. Connect external USB disk to server
-2. Verify disk is detected: `lsblk | grep OMP-UD8TB`
-3. Mount disk: `sudo mount UUID=979e622e-47ec-49e7-abd7-cff655170da3 /mnt/OMP-UD8TB61`
-4. Verify mount: `df -h /mnt/OMP-UD8TB61`
+1. Connect the external USB disk to the server.
+2. See what is attached and which drive is due:
+   ```bash
+   ./scripts/tt-ext-bak/backup-to-external-v3.sh --list
+   ./scripts/tt-ext-bak/backup-to-external-v3.sh --recommend
+   ```
+3. Predict the delta and check it fits (writes nothing to the drive):
+   ```bash
+   ./scripts/tt-ext-bak/backup-to-external-v3.sh --dry-run --label=OMP-UD4TB43
+   ```
 
 ### Run Backup
 ```bash
-sudo /usr/local/bin/backup-to-external.sh
+./scripts/tt-ext-bak/backup-to-external-v3.sh --label=OMP-UD4TB43
 ```
+With exactly one drive attached, `--label` may be omitted. Two or more attached drive
+labels require `--label` (exit 3 otherwise). The script escalates to root itself.
 
 ### After Backup
-1. Check log: `tail -n 50 /var/log/backups/external-backup.log`
-2. Verify snapshots: `ls -lh /mnt/OMP-UD8TB61/backups/`
-3. Safely unmount: `sudo umount /mnt/OMP-UD8TB61`
-4. Disconnect disk and store securely
+1. Check the last history line:
+   `tail -n 1 /mnt/ai_storage/metadata/logs/backup-to-external.history.log`
+2. Check the run detail log:
+   `/mnt/ai_storage/metadata/logs/backup-to-external-v3.<timestamp>.log`
+3. Verify snapshots: `ls -lh /mnt/OMP-UD4TB43/backups/`
+4. The script unmounts a drive it mounted; a drive that was already mounted is left
+   mounted. Disconnect the disk and store it securely once the script reports it is safe.
 
 ## Restore Procedure
 
+Each v3 snapshot is `/mnt/<LABEL>/backups/snapshot-<timestamp>/` with two trees inside,
+`ai_storage/` and `monolith_root/`, plus `MANIFEST.json`. `latest/ai_storage` and
+`latest/monolith_root` are symlinks to the most recent complete snapshot. Mount the drive
+by label first (the script does this itself only during a run).
+
 ### Full System Restore
 ```bash
-# Mount external disk
-sudo mount UUID=979e622e-47ec-49e7-abd7-cff655170da3 /mnt/OMP-UD8TB61
+LBL=OMP-UD4TB43
+sudo mkdir -p "/mnt/${LBL}"
+sudo mount "LABEL=${LBL}" "/mnt/${LBL}"
 
-# Choose snapshot to restore
-ls /mnt/OMP-UD8TB61/backups/
+# Choose snapshot to restore (latest/ never points at an incomplete snapshot)
+ls "/mnt/${LBL}/backups/"
+ls "/mnt/${LBL}/backups/latest/"
 
-# Restore entire dataset
-sudo rsync -aAXHv \
-    /mnt/OMP-UD8TB61/backups/snapshot-YYYY-MM-DD_HH-MM-SS/ \
-    /mnt/ai_storage/
+# Restore one tree at a time; payload lives under the snapshot's tree name
+sudo rsync -aAXHv "/mnt/${LBL}/backups/latest/ai_storage/"    /mnt/ai_storage/
+# For monolith_root, read scripts/tt-ext-bak/backup-exclude-monolith.txt first:
+# a bare restore to / would resurrect excluded runtime paths.
+sudo rsync -aAXHv "/mnt/${LBL}/backups/latest/monolith_root/" /
+
+sudo umount "/mnt/${LBL}"
 ```
 
 ### Selective File Restore
 ```bash
-# Mount external disk
-sudo mount UUID=979e622e-47ec-49e7-abd7-cff655170da3 /mnt/OMP-UD8TB61
-
-# Browse and copy specific files
-cp -a /mnt/OMP-UD8TB61/backups/latest/path/to/file /mnt/ai_storage/path/to/file
+LBL=OMP-UD4TB43
+sudo mount "LABEL=${LBL}" "/mnt/${LBL}"
+cp -a "/mnt/${LBL}/backups/latest/ai_storage/path/to/file" /mnt/ai_storage/path/to/file
+sudo umount "/mnt/${LBL}"
 ```
 
 ## Testing & Validation
@@ -499,7 +379,155 @@ exit 0
 
 ---
 
-**Document Version:** 1.0  
-**Last Updated:** 2025-11-11  
-**Author:** mpegg-adm  
+## backup-to-external-v3.sh: drive selection and the space dry run
+
+`scripts/tt-ext-bak/backup-to-external-v3.sh` is the only external-disk backup script.
+v1 (`backup-to-external.sh`) and v2 (`backup-to-external-v2.sh`) were removed from the
+repo on 2026-12-14, together with the `/usr/local/bin/backup-to-external.sh` symlink.
+The history log (`/mnt/ai_storage/metadata/logs/backup-to-external.history.log`) is
+unchanged and remains append-only; v3 uses its own lock file
+(`/run/lock/tt-ext-bak-v3.lock`).
+
+Design rationale and the review of v2 are in
+[`plans/backup-drive-selection-and-dryrun.md`](../plans/backup-drive-selection-and-dryrun.md)
+and [`plans/backup-script-review.md`](../plans/backup-script-review.md).
+
+### Commands
+
+| Command | Does | Writes to the drive |
+|---|---|---|
+| `--list` | table of attached backup drives: device, fs, size, free space, last successful backup, age, snapshot count | no |
+| `--recommend` | prints only the label of the drive whose last success is oldest | no |
+| `--dry-run [--label=X]` | predicts changed files and the bytes the copy will need, then PASS or FAIL against free space | no |
+| `--label=X` | run the backup on that drive | yes |
+| (no arguments, one drive attached) | run the backup on it | yes |
+
+Exactly one attached drive is used automatically, so a timer keeps working unattended.
+Two or more require `--label`, because guessing writes a snapshot onto the wrong rotation
+slot.
+
+### Privileges
+
+Everything except `--help`, `--list` and `--recommend` needs root: the script mounts the
+drive and writes the history log under a root-only path, so an unprivileged run cannot even
+create its own log. It escalates itself in this order:
+
+1. `sudo -A` with `SUDO_ASKPASS`, defaulting to `~/.local/bin/askpass` (the sudoplz helper)
+2. `sudo -n`, for a passwordless rule
+3. interactive `sudo`, if a terminal is available
+
+If none is possible it exits 7 and prints all three remedies. The gate sits *after* drive
+selection deliberately: "no drive attached" and "which drive is due" still answer without
+sudo, and a run that is going to abort does not prompt for a password first.
+
+Configuration environment variables are carried across the `sudo` boundary explicitly, so
+`BACKUP_LABEL_REGEX`, `SLACK_PCT`, `HISTORY_LOG` and friends survive — `sudo -E` is not
+used because the default sudoers policy usually refuses it.
+
+### Scheduling (systemd)
+
+Units live in [`infra/systemd/`](../infra/systemd/README.md):
+
+- [`tt-backup-external.service`](../infra/systemd/tt-backup-external.service) — `Type=oneshot`,
+  runs `/srv/dev1/scripts/tt-ext-bak/backup-to-external-v3.sh` as root.
+- [`tt-backup-external.timer`](../infra/systemd/tt-backup-external.timer) — Sundays 02:00,
+  `Persistent=true`.
+
+The legacy `external-backup.service` / `external-backup.timer` names are not used and must
+not be created. Install with the symlink commands in [Automation Setup](#automation-setup).
+
+### Applying a new exclusion to existing snapshots
+
+```bash
+backup-to-external-v3.sh --label=OMP-UD4TB43 --prune-path=models/huggingface/xet   # dry run
+backup-to-external-v3.sh --label=OMP-UD4TB43 --prune-path=models/huggingface/xet --apply
+```
+
+`--prune-path=REL` is repeatable and relative to each tree root. Without `--apply` it only
+lists what matches and reports the space, which is the recommended first run.
+
+Deleting a path from one snapshot frees nothing: every other snapshot holds a hardlink to
+the same inode, so space returns only when the last link is gone. That is why the operation
+touches every snapshot and why the figure it prints is inode-deduplicated rather than a sum
+of per-snapshot sizes.
+
+**Snapshots stop being point-in-time once this runs.** Prefer deleting whole old snapshots
+when the goal is capacity rather than a policy change: all-or-nothing is easier to audit.
+
+### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | success / list / recommend / passing dry run |
+| 1 | no backup drive attached |
+| 2 | insufficient space for the predicted copy |
+| 3 | `--label` missing, unknown, or ambiguous |
+| 4 | mount or unmount failure |
+| 5 | rsync failed at a fatal exit code, or verification left the snapshot partial |
+| 6 | another v3 run holds the lock |
+| 7 | pre-flight refused (mount source mismatch, SMART health, missing exclude file) |
+
+Every exit path writes one summary line to
+`/mnt/ai_storage/metadata/logs/backup-to-external.history.log`. That is the contract that
+makes the backup monitorable: `status:[ABORTED] reason:[NO_DEVICE]` is as visible as
+`status:[SUCCESS]`.
+
+### How the dry run predicts space
+
+The dry run's destination is the **previous snapshot**, not a new directory. During the real
+run, rsync asks "is this file already in `--link-dest` with the same size and mtime?"; with
+the previous snapshot as the dry-run destination it asks exactly the same question, so the
+itemised output is precisely the set that would be copied, and nothing is written anywhere.
+
+Byte accounting uses rsync's own hardlink reporting: with `-H`, a hardlinked sibling is
+itemised as `hf`, not `>f`, so summing `%l` over `>f` entries gives the inode-deduped figure
+without probing the filesystem. That is the quantity that fills the disk — a file whose
+content barely changed still occupies its full length as a new inode.
+
+The verdict is `bytes + SLACK_PCT%` against `free − RESERVE_BYTES`. The reserve (200 GiB by
+default) is not pessimism: the estimate is taken before a multi-hour copy and the machine
+keeps writing while it runs.
+
+### Target filesystem matters
+
+v3 drops `-A` and `-X` when the target cannot store ACLs or xattrs (`ntfs`, `fuseblk`,
+`exfat`, `vfat`). Passing them anyway produced a partial transfer for every file and made any
+verification permanently non-empty.
+
+An NTFS backup target also cannot store ownership, permissions or ACLs, and it rejects
+filenames containing `:` `*` `?` `<` `>` `|` `"`. A drive like that is a **data archive, not
+a faithful system image**; a restore reproduces file contents, not uid/gid. v3 records
+`posix_metadata: false` in each snapshot's `MANIFEST.json` and `metadata:[degraded]` in the
+summary line so this cannot be forgotten at restore time.
+
+### Retention and the peak
+
+`--prune-first` applies retention before the copy. Without it, peak usage is
+`MAX_SNAPSHOTS + 1` snapshots, which is how a run that passes a free-space check still dies
+of `ENOSPC` hours later. A snapshot is marked `.incomplete` while being written; an
+incomplete snapshot is pruned first, is never used as `--link-dest`, and `latest` is never
+pointed at it.
+
+### Recommended sequence before switching the timer
+
+1. `--list` — confirms discovery and which drive is due.
+2. `--dry-run --label=<drive>` — the answer to "will it fit".
+3. If it reports FAIL: `--prune-first` and re-run the dry run, or use another drive.
+4. One real run, and check that its summary line carries `cost:` and no `metadata:[degraded]`
+   surprise.
+5. Only then point the systemd timer at v3.
+
+### Tests
+
+`tests/tt-ext-bak/test_backup_plan.sh` covers the history parser (both record shapes, a
+`FAILED` line newer than the last success, the `OMP-UD4TB43` / `OMP-UD4TB430` near-miss), the
+recommendation ordering, the byte formatter, the exit-before-mount CLI paths, and live
+`lsblk` discovery when a drive is attached. It mounts nothing and writes only to a temp
+sandbox.
+
+---
+
+**Document Version:** 1.2
+**Last Updated:** 2026-12-14
+**Author:** mpegg-adm
 **Review Schedule:** Quarterly

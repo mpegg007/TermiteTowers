@@ -1,0 +1,62 @@
+# TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_start:  %
+#  %ccm_git_repo: TermiteTowers %
+#  %ccm_git_branch: dev1 %
+#  %ccm_git_object_id: infra/systemd/tt-backup-external.service@241 %
+#  %ccm_git_author: mpegg %
+#  %ccm_git_author_email: mpegg@hotmail.com %
+#  %ccm_git_blob_sha: d28c7223fad8792a2c2a8a35234b9d2fd9f00f52 %
+#  %ccm_git_commit_id: 68b6c8ba87da75ec8d05fb102566972d713b1e37 %
+#  %ccm_git_commit_count: 241 %
+#  %ccm_git_commit_date: 2026-12-14 17:58:44 -0500 %
+#  %ccm_git_commit_author: mpegg %
+#  %ccm_git_commit_email: mpegg@hotmail.com %
+#  %ccm_git_commit_message: backup: retire v1/v2 docs; add v3 systemd entry point %
+#  %ccm_git_modify_date: 2026-12-14 17:58:44 %
+#  %ccm_git_file_last_modified: 2026-12-14 17:57:05 %
+#  %ccm_git_file_name: tt-backup-external.service %
+#  %ccm_git_path: infra/systemd/tt-backup-external.service %
+#  %ccm_git_language_mode: service %
+#  %ccm_git_file_type: text/plain %
+#  %ccm_git_file_encoding: us-ascii %
+#  %ccm_git_file_eol: LF %
+#  %ccm_git_exec: no %
+#  %ccm_git_size: 1902 %
+#  TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_end:  %  
+# Weekly external USB disk backup using scripts/tt-ext-bak/backup-to-external-v3.sh.
+#
+# Runs as root: the script mounts the drive, reads root-only paths under / and writes
+# the append-only history log under /mnt/ai_storage/metadata/logs. No ProtectSystem/
+# ProtectHome block here on purpose: the run needs mount/umount, block devices and
+# read access to /, and its protection boundary is the drive, not a secret.
+#
+# Drive selection: with exactly one backup drive attached (label matching
+# ^OMP-UD[0-9]+TB[0-9]+$) the script picks it automatically. Two or more attached
+# drives make it exit 3 rather than guess a rotation slot. No drive attached is
+# exit 1; both are recorded in the history log as an ABORTED summary line.
+#
+# Install (one time):
+#   sudo ln -sf /srv/dev1/systemd/tt-backup-external.service /etc/systemd/system/
+#   sudo ln -sf /srv/dev1/systemd/tt-backup-external.timer   /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now tt-backup-external.timer
+#
+# Run on demand: sudo systemctl start tt-backup-external.service
+# Logs: /mnt/ai_storage/metadata/logs/backup-to-external.history.log (one line per run)
+#       /mnt/ai_storage/metadata/logs/backup-to-external-v3.<timestamp>.log (detail)
+# The legacy external-backup.service / external-backup.timer names are not used.
+[Unit]
+Description=External USB disk backup (backup-to-external-v3)
+Documentation=file:/home/mpegg-adm/source/TermiteTowers/wiki/backup-strategy.md
+Wants=network-online.target
+After=network-online.target local-fs.target
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/srv/dev1/scripts/tt-ext-bak/backup-to-external-v3.sh
+# A full copy can run for many hours (10h observed on a degraded target); the systemd
+# default of 90s would kill it mid-copy and leave a .incomplete snapshot.
+TimeoutStartSec=14h
+Nice=10
+IOSchedulingClass=idle
+StandardOutput=journal
+StandardError=journal

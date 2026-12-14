@@ -2,11 +2,17 @@
 <!-- %ccm_git_repo: TermiteTowers % -->
 <!-- %ccm_git_branch: dev1 % -->
 <!-- %ccm_git_path: plans/backup-drive-selection-and-dryrun.md % -->
-<!-- %ccm_git_object_id: plans/backup-drive-selection-and-dryrun.md@240 % -->
-<!-- %ccm_git_commit_date: 2026-12-14 17:49:47 -0500 % -->
+<!-- %ccm_git_object_id: plans/backup-drive-selection-and-dryrun.md@241 % -->
+<!-- %ccm_git_commit_date: 2026-12-14 17:58:44 -0500 % -->
 <!-- %ccm_git_commit_author: mpegg % -->
-<!-- %ccm_git_commit_message: backup: add v3 + tests; retire v1/v2 % -->
+<!-- %ccm_git_commit_message: backup: retire v1/v2 docs; add v3 systemd entry point % -->
 <!-- TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_end:  % -->
+<!-- %git_commit_history: 2026-12-14 mpegg backup: add v3 + tests; retire v1/v2 -->
+> **Historical document (2026-12-14).** The v1 and v2 scripts cited here
+> (`backup-to-external.sh`, `backup-to-external-v2.sh`) were removed from the repo on
+> 2026-12-14; line-number links to them describe deleted code. The current script is
+> [`scripts/tt-ext-bak/backup-to-external-v3.sh`](../scripts/tt-ext-bak/backup-to-external-v3.sh:1).
+
 # Plan: backup drive selection, and a dry run that predicts space
 
 **Status:** proposal. **Nothing has been changed.** No script was edited, no backup was

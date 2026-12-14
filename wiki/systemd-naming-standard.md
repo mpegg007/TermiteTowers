@@ -1,29 +1,14 @@
 <!-- TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_start:  % -->
 <!-- %ccm_git_repo: TermiteTowers % -->
 <!-- %ccm_git_branch: dev1 % -->
-<!-- %ccm_git_object_id: wiki/systemd-naming-standard.md:162 % -->
-<!-- %ccm_git_author: mpegg % -->
-<!-- %ccm_git_author_email: mpegg@hotmail.com % -->
-<!-- %ccm_git_blob_sha: 0d92dc0d839e15817eb0393e8a6fe4ca79d13003 % -->
-<!-- %ccm_git_commit_id: 2dd3c0f7b311b738f89cecd1f28f55e0b795b3cb % -->
-<!-- %ccm_git_commit_count: 162 % -->
-<!-- %ccm_git_commit_date: 2026-09-26 15:43:25 -0400 % -->
-<!-- %ccm_git_commit_author: mpegg % -->
-<!-- %ccm_git_commit_email: mpegg@hotmail.com % -->
-<!-- %ccm_git_commit_message: chore(kea): placeholder the rotated credential and retire the dead deploy scripts % -->
-<!-- %ccm_git_modify_date: 2026-09-26 15:43:25 % -->
-<!-- %ccm_git_file_last_modified: 2026-09-26 15:43:18 % -->
-<!-- %ccm_git_file_name: systemd-naming-standard.md % -->
 <!-- %ccm_git_path: wiki/systemd-naming-standard.md % -->
-<!-- %ccm_git_language_mode: markdown % -->
-<!-- %ccm_git_file_type: text/plain % -->
-<!-- %ccm_git_file_encoding: utf-8 % -->
-<!-- %ccm_git_file_eol: CRLF % -->
-<!-- %ccm_git_exec: no % -->
-<!-- %ccm_git_size: 18083 % -->
+<!-- %ccm_git_object_id: wiki/systemd-naming-standard.md@241 % -->
+<!-- %ccm_git_commit_date: 2026-12-14 17:58:44 -0500 % -->
+<!-- %ccm_git_commit_author: mpegg % -->
+<!-- %ccm_git_commit_message: backup: retire v1/v2 docs; add v3 systemd entry point % -->
 <!-- TermiteTowers Continuous Code Management Header TEMPLATE --- %ccm_git_header_end:  % -->
- <!-- %git_commit_history: 2025-11-30 mpegg  cleanup  --> 
-<!-- %git_commit_history: november changes % -->
+<!-- %git_commit_history: 2026-09-26 mpegg chore(kea): placeholder the rotated credential and retire the dead deploy scripts -->
+ <!-- %git_commit_history: 2025-11-30 mpegg  cleanup  -->
 <!-- %git_commit_history: november changes % -->
 # Systemd Service and Script Naming Standards
 
@@ -233,7 +218,7 @@ infra/dhcp/scripts/deploy/
 **Examples**:
 ```
 scripts/
-├── backup-to-external.sh
+├── tt-ext-bak/backup-to-external-v3.sh
 ├── convert-dhcp-reservations.sh
 ├── generate-config.sh
 └── setup-dhcp-history-db.sh
